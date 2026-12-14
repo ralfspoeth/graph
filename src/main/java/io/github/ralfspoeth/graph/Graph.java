@@ -1,21 +1,35 @@
 package io.github.ralfspoeth.graph;
 
 import java.util.Collection;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
 
 /**
- * A directed graph whose nodes are of type {@code T} and whose edges carry
+ * A graph whose nodes are of type {@code T} and whose edges carry
  * labels of type {@code L}.
+ *
+ * <p>
+ * A graph is either {@link #isDirected() directed} or undirected; this is
+ * fixed when the graph is created.
+ * In an undirected graph an edge connects its two ends in both directions:
+ * it is reported once by {@link #edges()}, but appears among the
+ * {@link #successorsOf(Object) successors} and the
+ * {@link #predecessorsOf(Object) predecessors} of both ends, oriented
+ * away from respectively towards the node asked for.
+ * </p>
  *
  * <p>
  * Nodes are identified by {@link Object#equals(Object) equality}; a graph
  * never contains two equal nodes, and never contains {@code null}.
+ * Labels may be of any type and may be {@code null}, e.g. in a
+ * {@code Graph<T, Void>} without labels.
  * Two nodes may be connected by several edges as long as their labels differ.
+ * Weights are not a separate property of an edge; weighted algorithms
+ * read them from the labels, see {@link Weights}.
  * </p>
  *
  * <p>
@@ -28,29 +42,30 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
+public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
 
     /**
-     * A directed, labeled edge.
+     * A labeled edge.
+     * In an undirected graph, the edges {@code (a, b, l)} and {@code (b, a, l)}
+     * denote the same connection.
      *
      * @param from  the start node
      * @param to    the end node
-     * @param label the label
+     * @param label the label, may be {@code null}
      * @param <T>   the type of the nodes
      * @param <L>   the type of the label
      */
-    record Edge<T, L extends Comparable<? super L>>(T from, T to, L label) {
+    record Edge<T, L>(T from, T to, L label) {
         /**
-         * Canonical constructor; no component may be {@code null}.
+         * Canonical constructor; the nodes must not be {@code null}.
          *
          * @param from  the start node
          * @param to    the end node
-         * @param label the label
+         * @param label the label, may be {@code null}
          */
         public Edge {
             requireNonNull(from, "from");
             requireNonNull(to, "to");
-            requireNonNull(label, "label");
         }
 
         /**
@@ -59,7 +74,29 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
         public boolean isLoop() {
             return from.equals(to);
         }
+
+        /**
+         * @return the edge with the same label in the opposite direction
+         */
+        public Edge<T, L> reversed() {
+            return new Edge<>(to, from, label);
+        }
     }
+
+    /**
+     * @return {@code true} if the graph is directed, {@code false} if undirected
+     */
+    boolean isDirected();
+
+    /**
+     * @return this graph if it is a {@link MutableGraph}, a mutable copy otherwise
+     */
+    MutableGraph<T, L> mutable();
+
+    /**
+     * @return this graph if it is an {@link ImmutableGraph}, an immutable snapshot otherwise
+     */
+    ImmutableGraph<T, L> immutable();
 
     /**
      * @return all nodes of the graph
@@ -67,7 +104,8 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
     Set<T> nodes();
 
     /**
-     * @return all edges of the graph
+     * @return all edges of the graph; each undirected edge appears once,
+     * in the orientation it was added with
      */
     Set<Edge<T, L>> edges();
 
@@ -78,9 +116,23 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
     boolean contains(T node);
 
     /**
+     * @param from  the start node
+     * @param to    the end node
+     * @param label the label
+     * @return {@code true} if the graph contains the edge; in an undirected
+     * graph, in either orientation
+     */
+    boolean containsEdge(T from, T to, L label);
+
+    /**
      * @return the number of nodes
      */
     int size();
+
+    /**
+     * @return the number of edges, each undirected edge counted once
+     */
+    int edgeCount();
 
     /**
      * @return {@code true} if the graph has no nodes
@@ -90,34 +142,26 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
     }
 
     /**
-     * Iterates over the nodes of the graph.
-     *
-     * @return an iterator over the nodes
-     */
-    @Override
-    default Iterator<T> iterator() {
-        return nodes().iterator();
-    }
-
-    /**
      * @param from a node of the graph
-     * @return the edges starting at {@code from}
+     * @return the edges leaving {@code from}; in an undirected graph,
+     * all edges incident to {@code from}, oriented away from it
      */
     Set<Edge<T, L>> successorsOf(T from);
 
     /**
      * @param to a node of the graph
-     * @return the edges ending at {@code to}
+     * @return the edges arriving at {@code to}; in an undirected graph,
+     * all edges incident to {@code to}, oriented towards it
      */
     Set<Edge<T, L>> predecessorsOf(T to);
 
     /**
-     * @return the nodes without incoming edges
+     * @return the nodes without incoming edges; in an undirected graph, the isolated nodes
      */
     Set<T> sources();
 
     /**
-     * @return the nodes without outgoing edges
+     * @return the nodes without outgoing edges; in an undirected graph, the isolated nodes
      */
     Set<T> sinks();
 
@@ -135,18 +179,18 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
 
     /**
      * The subgraph induced by the given nodes, i.e. containing these nodes
-     * and all edges between them.
+     * and all edges between them. It is directed if and only if this graph is.
      *
      * @param nodes nodes of the graph
      * @return the induced subgraph
      */
-    Graph<T, L> subgraph(Collection<? extends T> nodes);
+    ImmutableGraph<T, L> subgraph(Collection<? extends T> nodes);
 
     /**
      * @param node a node of the graph
      * @return the subgraph induced by {@link #reachableFrom(Object)}
      */
-    default Graph<T, L> subgraphFrom(T node) {
+    default ImmutableGraph<T, L> subgraphFrom(T node) {
         return subgraph(reachableFrom(node));
     }
 
@@ -154,19 +198,25 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
      * @param node a node of the graph
      * @return the subgraph induced by {@link #reaching(Object)}
      */
-    default Graph<T, L> subgraphTo(T node) {
+    default ImmutableGraph<T, L> subgraphTo(T node) {
         return subgraph(reaching(node));
     }
 
     /**
-     * Splits the graph into its weakly connected components.
+     * Splits the graph into its connected components, ignoring the direction of edges.
      *
      * @return the components; empty if the graph is empty
      */
-    Collection<Graph<T, L>> subgraphs();
+    List<ImmutableGraph<T, L>> subgraphs();
 
     /**
-     * @return {@code true} if the graph contains a directed cycle (self loops included)
+     * Tests for cycles.
+     * In a directed graph, a cycle is a directed closed walk, self loops included.
+     * In an undirected graph, a cycle is a closed walk which does not use any
+     * edge twice; self loops and two edges with different labels between the
+     * same nodes count as cycles.
+     *
+     * @return {@code true} if the graph contains a cycle
      */
     boolean hasCycles();
 
@@ -175,7 +225,8 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
      * precedes its end node.
      *
      * @return the nodes in topological order
-     * @throws IllegalStateException if the graph has cycles
+     * @throws IllegalStateException         if the graph has cycles
+     * @throws UnsupportedOperationException if the graph is undirected
      */
     List<T> topologicalOrder();
 
@@ -185,7 +236,7 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
      *
      * @param from the start node
      * @param to   the end node
-     * @return all simple paths, shortest first
+     * @return all simple paths, fewest edges first
      */
     List<Path<T, L>> paths(T from, T to);
 
@@ -197,4 +248,17 @@ public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
      * @return the path, or empty if {@code to} cannot be reached from {@code from}
      */
     Optional<Path<T, L>> shortestPath(T from, T to);
+
+    /**
+     * A path of minimal weight from {@code from} to {@code to} (Dijkstra's algorithm).
+     *
+     * @param from    the start node
+     * @param to      the end node
+     * @param weight  the weight of an edge, computed from its label
+     * @param weights how weights add up and compare
+     * @param <W>     the type of the weights
+     * @return the path, or empty if {@code to} cannot be reached from {@code from}
+     * @throws IllegalArgumentException if an edge with a negative weight is encountered
+     */
+    <W> Optional<Path<T, L>> shortestPath(T from, T to, Function<? super L, ? extends W> weight, Weights<W> weights);
 }

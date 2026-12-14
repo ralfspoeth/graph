@@ -5,6 +5,7 @@ import io.github.ralfspoeth.graph.Graph.Edge;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
 
@@ -16,7 +17,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class Path<T, L extends Comparable<? super L>> implements Iterable<Edge<T, L>> {
+public final class Path<T, L> implements Iterable<Edge<T, L>> {
 
     private final T anchor;
     private final List<Edge<T, L>> edges;
@@ -34,7 +35,7 @@ public final class Path<T, L extends Comparable<? super L>> implements Iterable<
      * @param <L>    the type of the edge labels
      * @return a path of length 0
      */
-    public static <T, L extends Comparable<? super L>> Path<T, L> of(T anchor) {
+    public static <T, L> Path<T, L> of(T anchor) {
         return new Path<>(requireNonNull(anchor), List.of());
     }
 
@@ -112,10 +113,24 @@ public final class Path<T, L extends Comparable<? super L>> implements Iterable<
     }
 
     /**
-     * @return the labels of the edges in order
+     * @return the labels of the edges in order; may contain {@code null}
      */
     public List<L> labels() {
         return edges.stream().map(Edge::label).toList();
+    }
+
+    /**
+     * The total weight of the path.
+     *
+     * @param weight  the weight of an edge, computed from its label
+     * @param weights how weights add up
+     * @param <W>     the type of the weights
+     * @return the sum of the weights of all edges; {@link Weights#zero()} for the empty path
+     */
+    public <W> W weight(Function<? super L, ? extends W> weight, Weights<W> weights) {
+        W sum = weights.zero();
+        for (var e : edges) sum = weights.add(sum, weight.apply(e.label()));
+        return sum;
     }
 
     @Override

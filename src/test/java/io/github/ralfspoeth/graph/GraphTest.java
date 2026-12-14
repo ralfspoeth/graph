@@ -11,19 +11,19 @@ class GraphTest {
 
     /** a -1-> b -2-> d, a -3-> c -4-> d, plus isolated e */
     private static MutableGraph<String, Integer> diamond() {
-        var g = new MutableGraph<String, Integer>();
-        g.link("a", "b", 1);
-        g.link("b", "d", 2);
-        g.link("a", "c", 3);
-        g.link("c", "d", 4);
-        g.add("e");
-        return g;
+        return MutableGraph.<String, Integer>directed()
+                .link("a", "b", 1)
+                .link("b", "d", 2)
+                .link("a", "c", 3)
+                .link("c", "d", 4)
+                .add("e");
     }
 
     @Test
     void emptyGraph() {
         var g = ImmutableGraph.<String, Integer>empty();
         assertTrue(g.isEmpty());
+        assertTrue(g.isDirected());
         assertFalse(g.hasCycles());
         assertEquals(List.of(), g.topologicalOrder());
         assertTrue(g.subgraphs().isEmpty());
@@ -49,23 +49,25 @@ class GraphTest {
 
     @Test
     void multipleLabelsBetweenSameNodes() {
-        var g = new MutableGraph<String, Integer>();
-        assertTrue(g.link("a", "b", 1));
-        assertTrue(g.link("a", "b", 2));
-        assertFalse(g.link("a", "b", 2));
+        var g = MutableGraph.<String, Integer>directed().link("a", "b", 1).link("a", "b", 2).link("a", "b", 2);
         assertEquals(2, g.edgeCount());
-        assertTrue(g.unlink("a", "b", 1));
+        g.unlink("a", "b", 1);
         assertEquals(1, g.edgeCount());
-        assertTrue(g.unlink("a", "b"));
+        g.unlink("a", "b");
         assertEquals(0, g.edgeCount());
         assertEquals(Set.of("a", "b"), g.sinks());
     }
 
     @Test
+    void nullLabels() {
+        var g = new MutableGraph<String, Void>().link("a", "b");
+        assertTrue(g.containsEdge("a", "b", null));
+        assertEquals(List.of(Arrays.asList((Void) null)), g.paths("a", "b").stream().map(Path::labels).toList());
+    }
+
+    @Test
     void removeNodeRemovesIncidentEdges() {
-        var g = diamond();
-        assertTrue(g.remove("b"));
-        assertFalse(g.remove("b"));
+        var g = diamond().remove("b").remove("b");
         assertEquals(2, g.edgeCount());
         assertTrue(g.edges().stream().noneMatch(e -> e.from().equals("b") || e.to().equals("b")));
     }
@@ -77,8 +79,7 @@ class GraphTest {
         g.link("d", "a", 5);
         assertTrue(g.hasCycles());
         assertThrows(IllegalStateException.class, g::topologicalOrder);
-        g.unlink("d", "a");
-        g.link("e", "e", 0);
+        g.unlink("d", "a").link("e", "e", 0);
         assertTrue(g.hasCycles());
     }
 
@@ -118,7 +119,6 @@ class GraphTest {
     void paths() {
         var g = diamond();
         var paths = g.paths("a", "d");
-        assertEquals(2, paths.size());
         assertEquals(Set.of(List.of("a", "b", "d"), List.of("a", "c", "d")),
                 new HashSet<>(paths.stream().map(Path::nodes).toList()));
         assertEquals(List.of(Path.of("a")), g.paths("a", "a"));
@@ -128,19 +128,15 @@ class GraphTest {
 
     @Test
     void pathsTerminateOnCyclicGraphs() {
-        var g = diamond();
-        g.link("d", "a", 5);
-        g.link("b", "b", 6);
+        var g = diamond().link("d", "a", 5).link("b", "b", 6);
         assertEquals(2, g.paths("a", "d").size());
         assertEquals(1, g.paths("d", "c").size());
     }
 
     @Test
-    void shortestPath() {
-        var g = diamond();
-        g.link("a", "d", 9);
+    void shortestPathByEdgeCount() {
+        var g = diamond().link("a", "d", 9);
         var p = g.shortestPath("a", "d").orElseThrow();
-        assertEquals(1, p.length());
         assertEquals(List.of(9), p.labels());
         assertEquals(Optional.empty(), g.shortestPath("d", "a"));
         assertEquals(0, g.shortestPath("e", "e").orElseThrow().length());
@@ -153,6 +149,7 @@ class GraphTest {
         assertEquals("c", p.last());
         assertEquals(2, p.length());
         assertEquals(List.of("a", "b", "c"), p.nodes());
+        assertEquals(3, p.weight(i -> i, Weights.integers()));
         assertEquals("a -[1]-> b -[2]-> c", p.toString());
         assertThrows(IllegalArgumentException.class, () -> p.append(new Edge<>("x", "y", 3)));
     }
@@ -167,24 +164,26 @@ class GraphTest {
         var labeled = ImmutableGraph.<String, String>usingLabelMap(List.of("a", "b"), n -> n.equals("a") ? Map.of("x", "b") : null);
         assertEquals(Set.of(new Edge<>("a", "b", "x")), labeled.edges());
 
-        var wrapped = ImmutableGraph.<String, Integer>usingComparableLabeledSuccessors(List.of("a", "b"), n -> n.equals("a") ? Map.of(7, "b") : Map.of());
-        assertEquals(Set.of(new Edge<>("a", "b", new ComparableLabel<>(7))), wrapped.edges());
-
         assertThrows(IllegalArgumentException.class,
                 () -> ImmutableGraph.usingUnlabeledCollection(List.of("a"), n -> List.of("z")));
     }
 
     @Test
-    void copiesAndEquality() {
+    void conversions() {
         var m = diamond();
-        var i = m.toImmutable();
+        assertSame(m, m.mutable());
+        var i = m.immutable();
+        assertSame(i, i.immutable());
+        assertSame(i, ImmutableGraph.copyOf(i));
         assertEquals(m, i);
         assertEquals(m.hashCode(), i.hashCode());
-        assertSame(i, ImmutableGraph.copyOf(i));
         m.remove("e");
         assertNotEquals(m, i);
         assertEquals(5, i.size());
-        assertEquals(i, i.toMutable());
+        var copy = i.mutable();
+        assertNotSame(copy, i.mutable());
+        assertEquals(i, copy);
+        assertFalse(MutableGraph.undirected().link("x", "y").immutable().mutable().isDirected());
     }
 
     @Test

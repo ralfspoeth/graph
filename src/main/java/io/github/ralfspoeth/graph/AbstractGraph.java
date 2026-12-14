@@ -1,35 +1,54 @@
 package io.github.ralfspoeth.graph;
 
+import io.github.ralfspoeth.graph.Graph.Edge;
+
 import java.util.*;
+import java.util.function.Function;
 
 import static java.util.Objects.requireNonNull;
 
 /**
- * Common implementation of {@link Graph} backed by adjacency maps.
+ * Common implementation of {@link MutableGraph} and {@link ImmutableGraph},
+ * backed by adjacency maps.
  *
  * <p>
  * Lookups of nodes and their incident edges take constant time;
  * the iteration order of nodes and edges is the order of insertion.
  * </p>
  *
+ * <p>
+ * Each edge is kept once in {@link #edges}, in the orientation it was added with.
+ * The adjacency maps hold it under its start node in {@link #outgoing} and under
+ * its end node in {@link #incoming}; an undirected edge is additionally held
+ * reversed, so that all traversals can simply follow {@link #outgoing}.
+ * </p>
+ *
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implements Graph<T, L>
-        permits ImmutableGraph, MutableGraph {
+abstract sealed class AbstractGraph<T, L> permits ImmutableGraph, MutableGraph {
 
-    /** outgoing edges per node; the key set is the set of nodes */
+    final boolean directed;
+    /** the edges, each undirected edge in one orientation only */
+    final Set<Edge<T, L>> edges = new LinkedHashSet<>();
+    /** oriented edges leaving each node; the key set is the set of nodes */
     final Map<T, Set<Edge<T, L>>> outgoing = new LinkedHashMap<>();
-    /** incoming edges per node; same key set as {@link #outgoing} */
+    /** oriented edges arriving at each node; same key set as {@link #outgoing} */
     final Map<T, Set<Edge<T, L>>> incoming = new LinkedHashMap<>();
-    /** number of edges */
-    int edgeCount;
 
-    AbstractGraph() {}
+    AbstractGraph(boolean directed) {
+        this.directed = directed;
+    }
 
-    // internal mutators, used by subclasses only
+    AbstractGraph(Graph<T, L> source) {
+        this(source.isDirected());
+        source.nodes().forEach(this::addNode);
+        source.edges().forEach(this::addEdge);
+    }
 
-    boolean addNode(T node) {
+    // internal mutators
+
+    final boolean addNode(T node) {
         requireNonNull(node, "node");
         if (outgoing.containsKey(node)) {
             return false;
@@ -39,29 +58,40 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         return true;
     }
 
-    boolean addEdge(Edge<T, L> edge) {
-        requireNonNull(edge, "edge");
+    final boolean addEdge(Edge<T, L> edge) {
         requireNode(edge.from());
         requireNode(edge.to());
-        if (outgoing.get(edge.from()).add(edge)) {
-            incoming.get(edge.to()).add(edge);
-            edgeCount++;
-            return true;
+        if (containsEdge(edge)) {
+            return false;
         }
-        return false;
+        edges.add(edge);
+        attach(edge);
+        if (!directed && !edge.isLoop()) attach(edge.reversed());
+        return true;
     }
 
-    boolean removeEdge(Edge<T, L> edge) {
-        var out = outgoing.get(edge.from());
-        if (out != null && out.remove(edge)) {
-            incoming.get(edge.to()).remove(edge);
-            edgeCount--;
-            return true;
-        }
-        return false;
+    private void attach(Edge<T, L> e) {
+        outgoing.get(e.from()).add(e);
+        incoming.get(e.to()).add(e);
     }
 
-    boolean removeNode(T node) {
+    private void detach(Edge<T, L> e) {
+        outgoing.get(e.from()).remove(e);
+        incoming.get(e.to()).remove(e);
+    }
+
+    final boolean removeEdge(Edge<T, L> edge) {
+        Edge<T, L> stored;
+        if (edges.contains(edge)) stored = edge;
+        else if (!directed && edges.contains(edge.reversed())) stored = edge.reversed();
+        else return false;
+        edges.remove(stored);
+        detach(stored);
+        if (!directed && !stored.isLoop()) detach(stored.reversed());
+        return true;
+    }
+
+    final boolean removeNode(T node) {
         if (!outgoing.containsKey(node)) {
             return false;
         }
@@ -72,13 +102,13 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         return true;
     }
 
-    void clearAll() {
+    final void clearAll() {
+        edges.clear();
         outgoing.clear();
         incoming.clear();
-        edgeCount = 0;
     }
 
-    T requireNode(T node) {
+    final T requireNode(T node) {
         requireNonNull(node, "node");
         if (!outgoing.containsKey(node)) {
             throw new IllegalArgumentException("not a node of this graph: " + node);
@@ -86,71 +116,68 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         return node;
     }
 
+    private boolean containsEdge(Edge<?, ?> e) {
+        return edges.contains(e) || (!directed && edges.contains(e.reversed()));
+    }
+
     // queries
 
-    @Override
+    public boolean isDirected() {
+        return directed;
+    }
+
     public Set<T> nodes() {
         return Collections.unmodifiableSet(new LinkedHashSet<>(outgoing.keySet()));
     }
 
-    @Override
     public Set<Edge<T, L>> edges() {
-        var tmp = LinkedHashSet.<Edge<T, L>>newLinkedHashSet(edgeCount);
-        outgoing.values().forEach(tmp::addAll);
-        return Collections.unmodifiableSet(tmp);
+        return Collections.unmodifiableSet(new LinkedHashSet<>(edges));
     }
 
-    /**
-     * @return the number of edges
-     */
-    public int edgeCount() {
-        return edgeCount;
-    }
-
-    @Override
     public boolean contains(T node) {
         return node != null && outgoing.containsKey(node);
     }
 
-    @Override
+    public boolean containsEdge(T from, T to, L label) {
+        return contains(from) && contains(to) && containsEdge(new Edge<>(from, to, label));
+    }
+
     public int size() {
         return outgoing.size();
     }
 
-    @Override
+    public int edgeCount() {
+        return edges.size();
+    }
+
     public Set<Edge<T, L>> successorsOf(T from) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(outgoing.get(requireNode(from))));
     }
 
-    @Override
     public Set<Edge<T, L>> predecessorsOf(T to) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(incoming.get(requireNode(to))));
     }
 
-    @Override
     public Set<T> sources() {
         return nodesWithout(incoming);
     }
 
-    @Override
     public Set<T> sinks() {
         return nodesWithout(outgoing);
     }
 
     private Set<T> nodesWithout(Map<T, Set<Edge<T, L>>> adjacency) {
         var tmp = new LinkedHashSet<T>();
-        adjacency.forEach((n, edges) -> {
-            if (edges.isEmpty()) tmp.add(n);
+        adjacency.forEach((n, es) -> {
+            if (es.isEmpty()) tmp.add(n);
         });
         return Collections.unmodifiableSet(tmp);
     }
 
-    @Override
     public Set<T> reachableFrom(T node) {
         return Collections.unmodifiableSet(traverse(requireNode(node), true));
     }
 
-    @Override
     public Set<T> reaching(T node) {
         return Collections.unmodifiableSet(traverse(requireNode(node), false));
     }
@@ -171,26 +198,21 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         return visited;
     }
 
-    @Override
     public ImmutableGraph<T, L> subgraph(Collection<? extends T> nodes) {
         var keep = new LinkedHashSet<T>();
         for (T n : nodes) keep.add(requireNode(n));
-        var edges = new ArrayList<Edge<T, L>>();
-        for (T n : keep) {
-            for (var e : outgoing.get(n)) {
-                if (keep.contains(e.to())) edges.add(e);
-            }
+        var sub = new ArrayList<Edge<T, L>>();
+        for (var e : edges) {
+            if (keep.contains(e.from()) && keep.contains(e.to())) sub.add(e);
         }
-        return ImmutableGraph.of(keep, edges);
+        return ImmutableGraph.of(directed, keep, sub);
     }
 
-    @Override
-    public Collection<Graph<T, L>> subgraphs() {
-        var result = new ArrayList<Graph<T, L>>();
+    public List<ImmutableGraph<T, L>> subgraphs() {
+        var result = new ArrayList<ImmutableGraph<T, L>>();
         var assigned = new HashSet<T>();
         for (T start : outgoing.keySet()) {
             if (assigned.contains(start)) continue;
-            // undirected traversal
             var component = new LinkedHashSet<T>();
             var queue = new ArrayDeque<T>();
             component.add(start);
@@ -206,6 +228,43 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         return Collections.unmodifiableList(result);
     }
 
+    public boolean hasCycles() {
+        return directed ? kahn().size() < size() : undirectedHasCycles();
+    }
+
+    /** union-find: an edge joining two nodes which are connected already closes a cycle */
+    private boolean undirectedHasCycles() {
+        var parent = HashMap.<T, T>newHashMap(size());
+        for (var e : edges) {
+            T a = root(parent, e.from()), b = root(parent, e.to());
+            if (a.equals(b)) return true;
+            parent.put(a, b);
+        }
+        return false;
+    }
+
+    private static <T> T root(Map<T, T> parent, T node) {
+        T r = node;
+        for (T p; (p = parent.get(r)) != null; ) r = p;
+        // path compression
+        for (T n = node, p; !n.equals(r); n = p) {
+            p = parent.get(n);
+            parent.put(n, r);
+        }
+        return r;
+    }
+
+    public List<T> topologicalOrder() {
+        if (!directed) {
+            throw new UnsupportedOperationException("undirected graph");
+        }
+        var order = kahn();
+        if (order.size() < size()) {
+            throw new IllegalStateException("graph has cycles");
+        }
+        return Collections.unmodifiableList(order);
+    }
+
     /**
      * Kahn's algorithm.
      *
@@ -215,9 +274,9 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
     private List<T> kahn() {
         var inDegree = HashMap.<T, Integer>newHashMap(size());
         var ready = new ArrayDeque<T>();
-        incoming.forEach((n, edges) -> {
-            inDegree.put(n, edges.size());
-            if (edges.isEmpty()) ready.add(n);
+        incoming.forEach((n, es) -> {
+            inDegree.put(n, es.size());
+            if (es.isEmpty()) ready.add(n);
         });
         var order = new ArrayList<T>(size());
         while (!ready.isEmpty()) {
@@ -230,21 +289,6 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         return order;
     }
 
-    @Override
-    public boolean hasCycles() {
-        return kahn().size() < size();
-    }
-
-    @Override
-    public List<T> topologicalOrder() {
-        var order = kahn();
-        if (order.size() < size()) {
-            throw new IllegalStateException("graph has cycles");
-        }
-        return Collections.unmodifiableList(order);
-    }
-
-    @Override
     public List<Path<T, L>> paths(T from, T to) {
         requireNode(from);
         requireNode(to);
@@ -275,7 +319,6 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
         }
     }
 
-    @Override
     public Optional<Path<T, L>> shortestPath(T from, T to) {
         requireNode(from);
         requireNode(to);
@@ -293,34 +336,87 @@ abstract sealed class AbstractGraph<T, L extends Comparable<? super L>> implemen
                 }
             }
         }
-        if (!visited.contains(to)) {
-            return Optional.empty();
+        return visited.contains(to) ? Optional.of(pathVia(via, from, to)) : Optional.empty();
+    }
+
+    public <W> Optional<Path<T, L>> shortestPath(T from, T to, Function<? super L, ? extends W> weight, Weights<W> weights) {
+        requireNode(from);
+        requireNode(to);
+        requireNonNull(weight);
+        requireNonNull(weights);
+        record Entry<N, V>(N node, V distance) {}
+        var zero = weights.zero();
+        var distance = new HashMap<T, W>();
+        var via = new HashMap<T, Edge<T, L>>();
+        var done = new HashSet<T>();
+        var queue = new PriorityQueue<Entry<T, W>>((a, b) -> weights.compare(a.distance(), b.distance()));
+        distance.put(from, zero);
+        queue.add(new Entry<>(from, zero));
+        while (!queue.isEmpty()) {
+            var current = queue.poll();
+            if (!done.add(current.node())) continue; // outdated entry
+            if (current.node().equals(to)) break;
+            for (var e : outgoing.get(current.node())) {
+                W w = requireNonNull(weight.apply(e.label()), () -> "no weight for " + e);
+                if (weights.compare(w, zero) < 0) {
+                    throw new IllegalArgumentException("negative weight " + w + " of " + e);
+                }
+                if (done.contains(e.to())) continue;
+                W d = weights.add(current.distance(), w);
+                W known = distance.get(e.to());
+                if (known == null || weights.compare(d, known) < 0) {
+                    distance.put(e.to(), d);
+                    via.put(e.to(), e);
+                    queue.add(new Entry<>(e.to(), d));
+                }
+            }
         }
-        var edges = new ArrayDeque<Edge<T, L>>();
+        return done.contains(to) ? Optional.of(pathVia(via, from, to)) : Optional.empty();
+    }
+
+    private Path<T, L> pathVia(Map<T, Edge<T, L>> via, T from, T to) {
+        var chain = new ArrayDeque<Edge<T, L>>();
         for (T n = to; !n.equals(from); n = via.get(n).from()) {
-            edges.addFirst(via.get(n));
+            chain.addFirst(via.get(n));
         }
         var path = Path.<T, L>of(from);
-        for (var e : edges) path = path.append(e);
-        return Optional.of(path);
+        for (var e : chain) path = path.append(e);
+        return path;
     }
 
     /**
-     * Two graphs are equal if they contain equal nodes and equal edges,
-     * regardless of mutability or insertion order.
+     * Two graphs are equal if both are directed or both are undirected, and
+     * they contain equal nodes and equal edges, regardless of mutability or
+     * insertion order. Undirected edges are compared regardless of their orientation.
      */
     @Override
     public boolean equals(Object o) {
-        return o instanceof Graph<?, ?> g && nodes().equals(g.nodes()) && edges().equals(g.edges());
+        if (this == o) return true;
+        if (!(o instanceof AbstractGraph<?, ?> g)
+                || g.directed != directed
+                || g.edges.size() != edges.size()
+                || !g.outgoing.keySet().equals(outgoing.keySet())) {
+            return false;
+        }
+        for (var e : g.edges) {
+            if (!containsEdge(e)) return false;
+        }
+        return true;
     }
 
     @Override
     public int hashCode() {
-        return 31 * outgoing.keySet().hashCode() + edges().hashCode();
+        int h = Boolean.hashCode(directed);
+        h = 31 * h + outgoing.keySet().hashCode();
+        for (var e : edges) {
+            h += directed ? e.hashCode() : 31 * (e.from().hashCode() + e.to().hashCode()) + Objects.hashCode(e.label());
+        }
+        return h;
     }
 
     @Override
     public String toString() {
-        return getClass().getSimpleName() + "[nodes=" + outgoing.keySet() + ", edges=" + edges() + "]";
+        return getClass().getSimpleName() + "[" + (directed ? "directed" : "undirected")
+                + ", nodes=" + outgoing.keySet() + ", edges=" + edges + "]";
     }
 }

@@ -3,115 +3,176 @@ package io.github.ralfspoeth.graph;
 import java.util.List;
 
 /**
- * A modifiable {@link Graph}.
+ * A modifiable {@link Graph}, which also serves as the builder of
+ * {@link ImmutableGraph}s:
+ * {@snippet :
+ * var g = MutableGraph.<String, Integer>directed()
+ *         .link("a", "b", 1)
+ *         .link("b", "c", 2)
+ *         .immutable();
+ * }
  *
  * <p>This class is not thread-safe.</p>
  *
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class MutableGraph<T, L extends Comparable<? super L>> extends AbstractGraph<T, L> {
+public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Graph<T, L> {
 
     /**
-     * Creates an empty graph.
+     * Creates an empty directed graph.
      */
-    public MutableGraph() {}
+    public MutableGraph() {
+        super(true);
+    }
+
+    private MutableGraph(boolean directed) {
+        super(directed);
+    }
 
     /**
-     * Creates a graph containing the nodes and edges of the given graph.
+     * Creates a graph containing the nodes and edges of the given graph;
+     * it is directed if and only if the given graph is.
      *
      * @param graph the graph to copy
      */
     public MutableGraph(Graph<T, L> graph) {
-        graph.nodes().forEach(this::addNode);
-        graph.edges().forEach(this::addEdge);
+        super(graph);
     }
 
     /**
-     * Adds a node.
+     * @param <T> the type of the nodes
+     * @param <L> the type of the edge labels
+     * @return an empty directed graph
+     */
+    public static <T, L> MutableGraph<T, L> directed() {
+        return new MutableGraph<>(true);
+    }
+
+    /**
+     * @param <T> the type of the nodes
+     * @param <L> the type of the edge labels
+     * @return an empty undirected graph
+     */
+    public static <T, L> MutableGraph<T, L> undirected() {
+        return new MutableGraph<>(false);
+    }
+
+    /**
+     * Adds a node unless it is contained already.
      *
      * @param node the node, not {@code null}
-     * @return {@code true} if the node was not contained before
+     * @return this graph
      */
-    public boolean add(T node) {
-        return addNode(node);
+    public MutableGraph<T, L> add(T node) {
+        addNode(node);
+        return this;
     }
 
     /**
-     * Removes a node and all its incident edges.
+     * Removes a node and all its incident edges, if contained.
      *
      * @param node the node
-     * @return {@code true} if the node was contained before
+     * @return this graph
      */
-    public boolean remove(T node) {
-        return node != null && removeNode(node);
+    public MutableGraph<T, L> remove(T node) {
+        if (node != null) removeNode(node);
+        return this;
     }
 
     /**
-     * Adds an edge; both nodes are added to the graph if necessary.
+     * Adds an edge unless it is contained already;
+     * both nodes are added to the graph if necessary.
      *
      * @param from  the start node
      * @param to    the end node
-     * @param label the label
-     * @return {@code true} if the edge was not contained before
+     * @param label the label, may be {@code null}
+     * @return this graph
      */
-    public boolean link(T from, T to, L label) {
+    public MutableGraph<T, L> link(T from, T to, L label) {
         var edge = new Edge<>(from, to, label);
         addNode(from);
         addNode(to);
-        return addEdge(edge);
+        addEdge(edge);
+        return this;
     }
 
     /**
-     * Adds an edge; both nodes are added to the graph if necessary.
+     * Adds an edge labeled {@code null}, see {@link #link(Object, Object, Object)}.
+     *
+     * @param from the start node
+     * @param to   the end node
+     * @return this graph
+     */
+    public MutableGraph<T, L> link(T from, T to) {
+        return link(from, to, null);
+    }
+
+    /**
+     * Adds an edge, see {@link #link(Object, Object, Object)}.
      *
      * @param edge the edge
-     * @return {@code true} if the edge was not contained before
+     * @return this graph
      */
-    public boolean link(Edge<T, L> edge) {
+    public MutableGraph<T, L> link(Edge<T, L> edge) {
         return link(edge.from(), edge.to(), edge.label());
     }
 
     /**
-     * Removes the edge with the given label between the two nodes.
+     * Removes the edge with the given label between the two nodes, if contained;
+     * in an undirected graph, in either orientation.
      *
      * @param from  the start node
      * @param to    the end node
      * @param label the label
-     * @return {@code true} if the edge existed
+     * @return this graph
      */
-    public boolean unlink(T from, T to, L label) {
-        return removeEdge(new Edge<>(from, to, label));
+    public MutableGraph<T, L> unlink(T from, T to, L label) {
+        if (contains(from) && contains(to)) removeEdge(new Edge<>(from, to, label));
+        return this;
     }
 
     /**
-     * Removes all edges from {@code from} to {@code to}, whatever their label.
+     * Removes all edges from {@code from} to {@code to}, whatever their label;
+     * in an undirected graph, all edges between the two nodes.
      *
      * @param from the start node
      * @param to   the end node
-     * @return {@code true} if at least one edge was removed
+     * @return this graph
      */
-    public boolean unlink(T from, T to) {
-        var out = outgoing.get(from);
-        if (out == null) return false;
-        boolean changed = false;
-        for (var e : List.copyOf(out)) {
-            if (e.to().equals(to)) changed |= removeEdge(e);
+    public MutableGraph<T, L> unlink(T from, T to) {
+        var out = from == null ? null : outgoing.get(from);
+        if (out != null) {
+            for (var e : List.copyOf(out)) {
+                if (e.to().equals(to)) removeEdge(e);
+            }
         }
-        return changed;
+        return this;
     }
 
     /**
      * Removes all nodes and edges.
+     *
+     * @return this graph
      */
-    public void clear() {
+    public MutableGraph<T, L> clear() {
         clearAll();
+        return this;
+    }
+
+    /**
+     * @return this graph
+     */
+    @Override
+    public MutableGraph<T, L> mutable() {
+        return this;
     }
 
     /**
      * @return an immutable snapshot of this graph
      */
-    public ImmutableGraph<T, L> toImmutable() {
-        return ImmutableGraph.copyOf(this);
+    @Override
+    public ImmutableGraph<T, L> immutable() {
+        return new ImmutableGraph<>(this);
     }
 }

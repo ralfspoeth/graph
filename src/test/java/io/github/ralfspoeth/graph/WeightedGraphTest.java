@@ -1,0 +1,72 @@
+package io.github.ralfspoeth.graph;
+
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class WeightedGraphTest {
+
+    record Road(String name, BigDecimal km, Duration time) {
+        Road(String name, String km, int minutes) {
+            this(name, new BigDecimal(km), Duration.ofMinutes(minutes));
+        }
+    }
+
+    /** two routes from A to C: via B (short but slow) or direct (long but fast) */
+    private static ImmutableGraph<String, Road> roads() {
+        return MutableGraph.<String, Road>undirected()
+                .link("A", "B", new Road("ab", "10.5", 60))
+                .link("B", "C", new Road("bc", "20.25", 60))
+                .link("A", "C", new Road("ac", "50", 45))
+                .add("D")
+                .immutable();
+    }
+
+    @Test
+    void shortestByDistance() {
+        var p = roads().shortestPath("A", "C", Road::km, Weights.bigDecimals()).orElseThrow();
+        assertEquals(List.of("A", "B", "C"), p.nodes());
+        assertEquals(new BigDecimal("30.75"), p.weight(Road::km, Weights.bigDecimals()));
+    }
+
+    @Test
+    void fastestByTime() {
+        var p = roads().shortestPath("A", "C", Road::time, Weights.durations()).orElseThrow();
+        assertEquals(List.of("A", "C"), p.nodes());
+        assertEquals(Duration.ofMinutes(45), p.weight(Road::time, Weights.durations()));
+    }
+
+    @Test
+    void undirectedEdgesWorkBackwards() {
+        var p = roads().shortestPath("C", "A", Road::km, Weights.bigDecimals()).orElseThrow();
+        assertEquals(List.of("C", "B", "A"), p.nodes());
+    }
+
+    @Test
+    void unreachableAndTrivial() {
+        var g = roads();
+        assertEquals(Optional.empty(), g.shortestPath("A", "D", Road::km, Weights.bigDecimals()));
+        assertEquals(0, g.shortestPath("A", "A", Road::km, Weights.bigDecimals()).orElseThrow().length());
+    }
+
+    @Test
+    void customWeights() {
+        // bottleneck: a path weighs as much as its heaviest edge
+        var g = MutableGraph.<String, Integer>directed().link("a", "b", 1).link("b", "c", 1).link("a", "c", 5);
+        var bottleneck = Weights.of(0, Math::max);
+        assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", i -> i, bottleneck).orElseThrow().nodes());
+        assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", i -> i, Weights.integers()).orElseThrow().nodes());
+        assertEquals(List.of("a", "c"), g.shortestPath("a", "c").orElseThrow().nodes());
+    }
+
+    @Test
+    void negativeWeightsAreRejected() {
+        var g = MutableGraph.<String, Double>directed().link("a", "b", -1.0);
+        assertThrows(IllegalArgumentException.class, () -> g.shortestPath("a", "b", d -> d, Weights.doubles()));
+    }
+}
