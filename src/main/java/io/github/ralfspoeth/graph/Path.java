@@ -1,23 +1,20 @@
 package io.github.ralfspoeth.graph;
 
-public class Path<T, L extends Comparable<? super L>> {
+import java.util.Collections;
+import java.util.List;
 
-    private record Elem<L, T>(L label, Elem<L, T> next){}
+public class Path<D, L> {
 
-    private final T anchor;
-    private final Elem next;
+    private final D anchor;
 
+    private final List<Arc<D, L>> pathElements;
 
-    public Path(T anchor) {
+    public Path(D anchor, List<Arc<D, L>> pathElements) {
         this.anchor = anchor;
-        this.next = null;
+        this.pathElements = Collections.unmodifiableList(pathElements);
     }
 
-    private Path(T anchor, L label, T next) {
-        this(anchor, new Elem(label, next));
-    }
-
-    public PathOld append(L label, T item) {
-
+    public boolean isEndPoint() {
+        return pathElements.isEmpty();
     }
 }

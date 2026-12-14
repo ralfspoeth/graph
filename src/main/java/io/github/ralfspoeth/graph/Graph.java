@@ -1,24 +1,29 @@
 package io.github.ralfspoeth.graph;
 
-import java.util.Collection;
-import java.util.Set;
-
-public interface Graph<T, L extends Comparable<? super L>> extends Iterable<T> {
-
-    record Edge<T, L extends Comparable<? super L>>(T to, L label){}
-
+/**
+ *
+ * @param <T> the type of the data contained in the graph
+ * @param <L> the label type
+ */
+public sealed interface Graph<T, L> /*extends Iterable<T>*/ permits ImmutableGraph, MutableGraph {
+/*
     boolean isEmpty();
 
-    Set<Edge<T, L>> successorsOf(T from);
-    Set<Edge<T, L>> predeccessorsOf(T from);
+    Set<Edge<D, T>> successorsOf(T from);
+    Set<Edge<D, T>> predeccessorsOf(T to);
 
-    Graph<T, L> subgraphFrom(T node);
+    Graph<T, L> subgraphFrom(T from);
 
-    Graph<T, L> subgraphTo(T node);
+    Graph<T, L> subgraphTo(T to);
 
     Set<T> sources();
 
     Set<T> sinks();
-
     Collection<Graph<T, L>> subgraphs();
+
+ */
+
+    MutableGraph<T, L> mutable();
+    ImmutableGraph<T, L> immutable();
+
 }
