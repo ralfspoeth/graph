@@ -50,3 +50,15 @@ ImmutableGraph.of(List.of(1, 2, 3, 4), n -> n < 3 ? List.of(2 * n) : List.of(), 
 
 MutableGraph.<String, Void>undirected().addAll(nodes, neighbours).immutable(); // also undirected
 ```
+
+`layers()` splits a directed acyclic graph into rounds: first the sources, then the nodes whose
+predecessors all lie in earlier rounds, and so on. It gives the same result as repeatedly removing
+all sources, without destroying the graph. Nodes in the same layer don't depend on each other:
+
+```java
+ImmutableGraph.discover(List.of("app"), deps::get).layers();   // [[app], [lib], [core]]
+
+for (var layer : graph.layers()) {
+    layer.parallelStream().forEach(this::build);
+}
+```

@@ -231,6 +231,31 @@ public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
     List<T> topologicalOrder();
 
     /**
+     * Splits the nodes into layers, in order: the first layer holds the sources,
+     * and each following layer holds the nodes whose predecessors all lie in
+     * earlier layers. Each node is in the layer right after its latest predecessor,
+     * so it sits as early as its dependencies allow.
+     * The nodes within a layer are not connected to each other, so they can be
+     * processed in any order or in parallel.
+     *
+     * <p>
+     * This yields the same rounds as repeatedly taking and removing all sources
+     * of a mutable copy, but without changing the graph, and in time linear in
+     * the number of nodes and edges:
+     * </p>
+     * {@snippet :
+     * for (var layer : graph.layers()) {
+     *     layer.parallelStream().forEach(this::build);
+     * }
+     * }
+     *
+     * @return the layers, each non-empty; empty if the graph is empty
+     * @throws IllegalStateException         if the graph has cycles
+     * @throws UnsupportedOperationException if the graph is undirected
+     */
+    List<Set<T>> layers();
+
+    /**
      * All paths from {@code from} to {@code to} that visit no node twice.
      * If both nodes are equal, the result contains the empty path only.
      *

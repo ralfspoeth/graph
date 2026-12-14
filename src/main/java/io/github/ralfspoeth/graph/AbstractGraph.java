@@ -265,6 +265,35 @@ abstract sealed class AbstractGraph<T, L> permits ImmutableGraph, MutableGraph {
         return Collections.unmodifiableList(order);
     }
 
+    public List<Set<T>> layers() {
+        if (!directed) {
+            throw new UnsupportedOperationException("undirected graph");
+        }
+        var inDegree = HashMap.<T, Integer>newHashMap(size());
+        var layer = new LinkedHashSet<T>();
+        incoming.forEach((n, es) -> {
+            inDegree.put(n, es.size());
+            if (es.isEmpty()) layer.add(n);
+        });
+        var layers = new ArrayList<Set<T>>();
+        int placed = 0;
+        for (var current = layer; !current.isEmpty(); ) {
+            layers.add(Collections.unmodifiableSet(current));
+            placed += current.size();
+            var next = new LinkedHashSet<T>();
+            for (T n : current) {
+                for (var e : outgoing.get(n)) {
+                    if (inDegree.merge(e.to(), -1, Integer::sum) == 0) next.add(e.to());
+                }
+            }
+            current = next;
+        }
+        if (placed < size()) {
+            throw new IllegalStateException("graph has cycles");
+        }
+        return Collections.unmodifiableList(layers);
+    }
+
     /**
      * Kahn's algorithm.
      *
