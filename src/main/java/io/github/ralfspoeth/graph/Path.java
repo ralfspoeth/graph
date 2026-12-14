@@ -1,23 +1,142 @@
 package io.github.ralfspoeth.graph;
 
-public class Path<T, L extends Comparable<? super L>> {
+import io.github.ralfspoeth.graph.Graph.Edge;
 
-    private record Elem<L, T>(L label, Elem<L, T> next){}
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+import static java.util.Objects.requireNonNull;
+
+/**
+ * An immutable path through a graph: a start node followed by a
+ * (possibly empty) chain of edges where each edge starts where the
+ * previous one ends.
+ *
+ * @param <T> the type of the nodes
+ * @param <L> the type of the edge labels
+ */
+public final class Path<T, L extends Comparable<? super L>> implements Iterable<Edge<T, L>> {
 
     private final T anchor;
-    private final Elem next;
+    private final List<Edge<T, L>> edges;
 
-
-    public Path(T anchor) {
+    private Path(T anchor, List<Edge<T, L>> edges) {
         this.anchor = anchor;
-        this.next = null;
+        this.edges = edges;
     }
 
-    private Path(T anchor, L label, T next) {
-        this(anchor, new Elem(label, next));
+    /**
+     * Creates an empty path consisting of the given node only.
+     *
+     * @param anchor the start node
+     * @param <T>    the type of the nodes
+     * @param <L>    the type of the edge labels
+     * @return a path of length 0
+     */
+    public static <T, L extends Comparable<? super L>> Path<T, L> of(T anchor) {
+        return new Path<>(requireNonNull(anchor), List.of());
     }
 
-    public PathOld append(L label, T item) {
+    /**
+     * Returns a new path extended by the given edge.
+     *
+     * @param edge the edge, which must start at {@link #last()}
+     * @return the extended path
+     * @throws IllegalArgumentException if the edge does not start at {@link #last()}
+     */
+    public Path<T, L> append(Edge<T, L> edge) {
+        if (!edge.from().equals(last())) {
+            throw new IllegalArgumentException("edge " + edge + " does not start at " + last());
+        }
+        var tmp = new ArrayList<Edge<T, L>>(edges.size() + 1);
+        tmp.addAll(edges);
+        tmp.add(edge);
+        return new Path<>(anchor, List.copyOf(tmp));
+    }
 
+    /**
+     * Returns a new path extended by an edge from {@link #last()} to {@code to}.
+     *
+     * @param label the label of the new edge
+     * @param to    the new end node
+     * @return the extended path
+     */
+    public Path<T, L> append(L label, T to) {
+        return append(new Edge<>(last(), to, label));
+    }
+
+    /**
+     * @return the start node
+     */
+    public T first() {
+        return anchor;
+    }
+
+    /**
+     * @return the end node; the start node if the path is empty
+     */
+    public T last() {
+        return edges.isEmpty() ? anchor : edges.getLast().to();
+    }
+
+    /**
+     * @return the number of edges
+     */
+    public int length() {
+        return edges.size();
+    }
+
+    /**
+     * @return {@code true} if the path has no edges
+     */
+    public boolean isEmpty() {
+        return edges.isEmpty();
+    }
+
+    /**
+     * @return the edges in order
+     */
+    public List<Edge<T, L>> edges() {
+        return edges;
+    }
+
+    /**
+     * @return the nodes visited in order, starting with {@link #first()}
+     */
+    public List<T> nodes() {
+        var tmp = new ArrayList<T>(edges.size() + 1);
+        tmp.add(anchor);
+        edges.forEach(e -> tmp.add(e.to()));
+        return List.copyOf(tmp);
+    }
+
+    /**
+     * @return the labels of the edges in order
+     */
+    public List<L> labels() {
+        return edges.stream().map(Edge::label).toList();
+    }
+
+    @Override
+    public Iterator<Edge<T, L>> iterator() {
+        return edges.iterator();
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Path<?, ?> p && anchor.equals(p.anchor) && edges.equals(p.edges);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * anchor.hashCode() + edges.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        var sb = new StringBuilder().append(anchor);
+        edges.forEach(e -> sb.append(" -[").append(e.label()).append("]-> ").append(e.to()));
+        return sb.toString();
     }
 }
