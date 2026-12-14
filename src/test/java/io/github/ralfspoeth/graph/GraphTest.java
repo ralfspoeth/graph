@@ -155,20 +155,6 @@ class GraphTest {
     }
 
     @Test
-    void immutableFactories() {
-        var succ = Map.of("a", List.of("b", "c"), "b", List.of("c"));
-        var g = ImmutableGraph.usingUnlabeledCollection(List.of("a", "b", "c"), succ::get);
-        assertEquals(3, g.edgeCount());
-        assertEquals(Set.of("c"), g.sinks());
-
-        var labeled = ImmutableGraph.<String, String>usingLabelMap(List.of("a", "b"), n -> n.equals("a") ? Map.of("x", "b") : null);
-        assertEquals(Set.of(new Edge<>("a", "b", "x")), labeled.edges());
-
-        assertThrows(IllegalArgumentException.class,
-                () -> ImmutableGraph.usingUnlabeledCollection(List.of("a"), n -> List.of("z")));
-    }
-
-    @Test
     void conversions() {
         var m = diamond();
         assertSame(m, m.mutable());

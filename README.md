@@ -33,8 +33,20 @@ roads.shortestPath("A", "C", Road::km, Weights.bigDecimals());  // A - B - C
 roads.shortestPath("A", "C", Road::time, Weights.durations());  // A - C
 roads.shortestPath("A", "C");                                   // fewest edges: A - C
 
-var deps = ImmutableGraph.usingUnlabeledCollection(
-        List.of("app", "lib", "core"),
-        n -> switch (n) { case "app" -> List.of("lib"); case "lib" -> List.of("core"); default -> List.of(); });
-deps.topologicalOrder();                                       // [app, lib, core]
+```
+
+Graphs can also be built from nodes and a function that returns each node's direct successors.
+An optional second function labels each edge from its two ends:
+
+```java
+Map<String, List<String>> deps = Map.of("app", List.of("lib", "core"), "lib", List.of("core"));
+
+ImmutableGraph.of(List.of("app", "lib", "core"), deps::get)      // successors must be among the nodes
+        .topologicalOrder();                                     // [app, lib, core]
+
+ImmutableGraph.discover(List.of("app"), deps::get);             // start from roots, follow successors
+
+ImmutableGraph.of(List.of(1, 2, 3, 4), n -> n < 3 ? List.of(2 * n) : List.of(), (from, to) -> to - from);
+
+MutableGraph.<String, Void>undirected().addAll(nodes, neighbours).immutable(); // also undirected
 ```

@@ -1,11 +1,8 @@
 package io.github.ralfspoeth.graph;
 
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
-
-import static java.util.Objects.requireNonNull;
 
 /**
  * An unmodifiable {@link Graph}.
@@ -85,47 +82,85 @@ public final class ImmutableGraph<T, L> extends AbstractGraph<T, L> implements G
     }
 
     /**
-     * Creates a directed graph from nodes and a function yielding, for each node,
-     * its successors keyed by the label of the connecting edge.
+     * Creates a directed graph from nodes and their direct successors;
+     * all edges are labeled {@code null}.
+     * {@snippet :
+     * var deps = ImmutableGraph.of(List.of("app", "lib", "core"), n -> switch (n) {
+     *     case "app" -> List.of("lib", "core");
+     *     case "lib" -> List.of("core");
+     *     default -> List.of();
+     * });
+     * }
      *
-     * @param elements   the nodes
-     * @param successors label-to-successor map for each node; may return {@code null}
-     *                   for nodes without successors
+     * @param nodes      the nodes
+     * @param successors the direct successors of a node; may return {@code null} for none
      * @param <T>        the type of the nodes
-     * @param <L>        the type of the edge labels
      * @return the graph
-     * @throws IllegalArgumentException if a successor is not contained in {@code elements}
+     * @throws IllegalArgumentException if a successor is not among {@code nodes}
+     * @see MutableGraph#addAll(Collection, Function) MutableGraph.addAll for undirected graphs
      */
-    public static <T, L> ImmutableGraph<T, L> usingLabelMap(
-            Collection<T> elements, Function<? super T, ? extends Map<L, T>> successors) {
-        requireNonNull(successors);
-        var edges = new ArrayList<Graph.Edge<T, L>>();
-        for (T from : elements) {
-            var map = successors.apply(from);
-            if (map != null) map.forEach((label, to) -> edges.add(new Graph.Edge<>(from, to, label)));
-        }
-        return directed(elements, edges);
+    public static <T> ImmutableGraph<T, Void> of(Collection<? extends T> nodes,
+                                                 Function<? super T, ? extends Collection<? extends T>> successors) {
+        return MutableGraph.<T, Void>directed().addAll(nodes, successors).immutable();
     }
 
     /**
-     * Creates a directed graph with unlabeled edges, i.e. all labels are {@code null}.
+     * Creates a directed graph from nodes and their direct successors,
+     * labeling each edge by a function of its ends.
+     * {@snippet :
+     * record City(String name, double x, double y) {}
+     * Map<City, List<City>> roads = loadRoads();
+     * var g = ImmutableGraph.of(roads.keySet(), roads::get,
+     *         (a, b) -> Math.hypot(a.x() - b.x(), a.y() - b.y()));
+     * g.shortestPath(berlin, rome, distance -> distance, Weights.doubles());
+     * }
      *
-     * @param elements   the nodes
-     * @param successors the successors of each node; may return {@code null}
-     *                   for nodes without successors
+     * @param nodes      the nodes
+     * @param successors the direct successors of a node; may return {@code null} for none
+     * @param label      the label of the edge between a node and one of its successors
+     * @param <T>        the type of the nodes
+     * @param <L>        the type of the edge labels
+     * @return the graph
+     * @throws IllegalArgumentException if a successor is not among {@code nodes}
+     * @see MutableGraph#addAll(Collection, Function, BiFunction) MutableGraph.addAll for undirected graphs
+     */
+    public static <T, L> ImmutableGraph<T, L> of(Collection<? extends T> nodes,
+                                                 Function<? super T, ? extends Collection<? extends T>> successors,
+                                                 BiFunction<? super T, ? super T, ? extends L> label) {
+        return MutableGraph.<T, L>directed().addAll(nodes, successors, label).immutable();
+    }
+
+    /**
+     * Creates a directed graph of the given roots and every node reachable
+     * from them through {@code successors}; all edges are labeled {@code null}.
+     *
+     * @param roots      the nodes to start from
+     * @param successors the direct successors of a node; may return {@code null} for none
      * @param <T>        the type of the nodes
      * @return the graph
-     * @throws IllegalArgumentException if a successor is not contained in {@code elements}
+     * @see MutableGraph#discover(Collection, Function, BiFunction)
      */
-    public static <T> ImmutableGraph<T, Void> usingUnlabeledCollection(
-            Collection<T> elements, Function<? super T, ? extends Collection<T>> successors) {
-        requireNonNull(successors);
-        var edges = new ArrayList<Graph.Edge<T, Void>>();
-        for (T from : elements) {
-            var succ = successors.apply(from);
-            if (succ != null) succ.forEach(to -> edges.add(new Graph.Edge<>(from, to, null)));
-        }
-        return directed(elements, edges);
+    public static <T> ImmutableGraph<T, Void> discover(Collection<? extends T> roots,
+                                                       Function<? super T, ? extends Collection<? extends T>> successors) {
+        return MutableGraph.<T, Void>directed().discover(roots, successors).immutable();
+    }
+
+    /**
+     * Creates a directed graph of the given roots and every node reachable
+     * from them through {@code successors}, labeling each edge by a function of its ends.
+     *
+     * @param roots      the nodes to start from
+     * @param successors the direct successors of a node; may return {@code null} for none
+     * @param label      the label of the edge between a node and one of its successors
+     * @param <T>        the type of the nodes
+     * @param <L>        the type of the edge labels
+     * @return the graph
+     * @see MutableGraph#discover(Collection, Function, BiFunction)
+     */
+    public static <T, L> ImmutableGraph<T, L> discover(Collection<? extends T> roots,
+                                                       Function<? super T, ? extends Collection<? extends T>> successors,
+                                                       BiFunction<? super T, ? super T, ? extends L> label) {
+        return MutableGraph.<T, L>directed().discover(roots, successors, label).immutable();
     }
 
     /**
