@@ -8,7 +8,7 @@ Directed and undirected graphs with labeled edges, for Java 25.
   all simple paths, and the shortest path by edge count or by weight.
 * `MutableGraph<T, L>`: add and remove nodes, link and unlink edges, all chainable;
   it doubles as the builder of immutable graphs.
-* `ImmutableGraph<T, L>`: an unmodifiable graph.
+* `ImmutableGraph<T, L>`: an unmodifiable graph, built with a `MutableGraph` and `immutable()`.
 * `graph.mutable()` and `graph.immutable()` convert between the two;
   each returns `this` when the graph already has that kind.
 * `Path<T, L>`: an immutable path through a graph.
@@ -41,14 +41,20 @@ An optional second function labels each edge from its two ends:
 ```java
 Map<String, List<String>> deps = Map.of("app", List.of("lib", "core"), "lib", List.of("core"));
 
-ImmutableGraph.of(List.of("app", "lib", "core"), deps::get)      // successors must be among the nodes
-        .topologicalOrder();                                     // [app, lib, core]
+MutableGraph.<String, Void>directed()
+        .addAll(List.of("app", "lib", "core"), deps::get)         // successors must be among the nodes
+        .topologicalOrder();                                      // [app, lib, core]
 
-ImmutableGraph.discover(List.of("app"), deps::get);             // start from roots, follow successors
+MutableGraph.<String, Void>directed()
+        .discover(List.of("app"), deps::get);                     // start from roots, follow successors
 
-ImmutableGraph.of(List.of(1, 2, 3, 4), n -> n < 3 ? List.of(2 * n) : List.of(), (from, to) -> to - from);
+MutableGraph.<Integer, Integer>directed()                         // label computed from both ends
+        .addAll(List.of(1, 2, 3, 4), n -> n < 3 ? List.of(2 * n) : List.of(), (from, to) -> to - from);
 
-MutableGraph.<String, Void>undirected().addAll(nodes, neighbours).immutable(); // also undirected
+MutableGraph.<String, Void>undirected().addAll(nodes, neighbours); // also undirected
+
+MutableGraph.<String, Integer>directed()                          // or plain nodes and edges
+        .addAll(List.of("a", "b"), List.of(new Graph.Edge<>("a", "b", 1)));
 ```
 
 `layers()` splits a directed acyclic graph into rounds: first the sources, then the nodes whose
@@ -56,7 +62,7 @@ predecessors all lie in earlier rounds, and so on. It gives the same result as r
 all sources, without destroying the graph. Nodes in the same layer don't depend on each other:
 
 ```java
-ImmutableGraph.discover(List.of("app"), deps::get).layers();   // [[app], [lib], [core]]
+MutableGraph.<String, Void>directed().discover(List.of("app"), deps::get).layers(); // [[app], [lib], [core]]
 
 for (var layer : graph.layers()) {
     layer.parallelStream().forEach(this::build);

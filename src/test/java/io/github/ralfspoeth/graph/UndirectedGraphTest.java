@@ -110,7 +110,9 @@ class UndirectedGraphTest {
 
     @Test
     void immutableUndirected() {
-        var g = ImmutableGraph.undirected(List.of("a", "b"), List.of(new Edge<>("a", "b", "x")));
+        var g = MutableGraph.<String, String>undirected()
+                .addAll(List.of("a", "b"), List.of(new Edge<>("a", "b", "x")))
+                .immutable();
         assertEquals(Set.of("a", "b"), new HashSet<>(g.reachableFrom("b")));
         assertEquals(line().immutable(), line());
     }

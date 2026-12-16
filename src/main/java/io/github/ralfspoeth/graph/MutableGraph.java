@@ -123,6 +123,35 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
     }
 
     /**
+     * Adds the given nodes and edges. Both ends of each edge must be among
+     * {@code nodes} or contained in this graph already; otherwise nothing is added.
+     * {@snippet :
+     * var g = MutableGraph.<String, Integer>undirected()
+     *         .addAll(List.of("a", "b", "c"), List.of(new Edge<>("a", "b", 1), new Edge<>("b", "c", 2)));
+     * }
+     *
+     * @param nodes the nodes to add
+     * @param edges the edges to add
+     * @return this graph
+     * @throws IllegalArgumentException if an edge refers to a node neither among
+     *                                  {@code nodes} nor contained in this graph
+     */
+    public MutableGraph<T, L> addAll(Collection<? extends T> nodes, Collection<? extends Edge<T, L>> edges) {
+        var known = new LinkedHashSet<T>();
+        for (T n : nodes) known.add(requireNonNull(n, "node"));
+        for (var e : edges) {
+            for (T end : List.of(e.from(), e.to())) {
+                if (!known.contains(end) && !contains(end)) {
+                    throw new IllegalArgumentException("edge " + e + " refers to " + end + ", which is not among the nodes");
+                }
+            }
+        }
+        known.forEach(this::addNode);
+        edges.forEach(this::addEdge);
+        return this;
+    }
+
+    /**
      * Adds the given nodes and, for each of them, edges labeled {@code null}
      * to its direct successors, see {@link #addAll(Collection, Function, BiFunction)}.
      *

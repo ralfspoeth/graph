@@ -160,7 +160,6 @@ class GraphTest {
         assertSame(m, m.mutable());
         var i = m.immutable();
         assertSame(i, i.immutable());
-        assertSame(i, ImmutableGraph.copyOf(i));
         assertEquals(m, i);
         assertEquals(m.hashCode(), i.hashCode());
         m.remove("e");
