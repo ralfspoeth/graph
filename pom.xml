@@ -79,9 +79,13 @@
     </dependencyManagement>
     <dependencies>
         <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <dependency>
             <groupId>io.github.ralfspoeth</groupId>
             <artifactId>basix</artifactId>
-            <version>1.0.2</version>
+            <version>1.6.1</version>
         </dependency>
         <!-- testing -->
         <dependency>
