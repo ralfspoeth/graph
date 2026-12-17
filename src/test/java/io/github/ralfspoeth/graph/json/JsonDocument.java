@@ -31,7 +31,6 @@ public record JsonDocument(JsonNode root, ImmutableGraph<JsonNode, JsonDocument.
     /** The step from a container to one of its children. */
     public sealed interface L {
         record Member(String name) implements L {}
-
         record Index(int i) implements L {}
     }
 

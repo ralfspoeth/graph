@@ -10,7 +10,7 @@ import io.github.ralfspoeth.json.data.JsonValue;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.io.StringReader;
+import java.io.Reader;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -21,7 +21,7 @@ class JsonDocumentTest {
 
     private static JsonValue parse(String json) {
         try {
-            return Greyson.readValue(new StringReader(json)).orElseThrow();
+            return Greyson.readValue(Reader.of(json)).orElseThrow();
         } catch (IOException e) {
             throw new AssertionError(e);
         }
