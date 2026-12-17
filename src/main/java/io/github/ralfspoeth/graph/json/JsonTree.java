@@ -1,18 +1,17 @@
 package io.github.ralfspoeth.graph.json;
 
 import io.github.ralfspoeth.graph.Graph;
-import io.github.ralfspoeth.graph.Graph.Edge;
-import io.github.ralfspoeth.graph.ImmutableGraph;
+import io.github.ralfspoeth.graph.MutableGraph;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Predicate;
 
 import static java.util.Objects.requireNonNull;
 
 /**
- * A JSON document as a graph, built from the document of any JSON parser.
+ * Converts the document of any JSON parser into a graph.
  *
  * <p>
  * The graph has one {@link JsonNode} per position in the document and an edge
@@ -45,42 +44,46 @@ import static java.util.Objects.requireNonNull;
  *
  * <p>
  * Members and elements keep the order the parser gives them:
- * {@code graph().successorsOf(node)} lists them in that order.
+ * {@code successorsOf(node)} lists them in that order.
  * </p>
  *
- * @param root  the node of the whole document
- * @param graph the structure: a directed tree whose only source is {@code root}
- * @param <J>   the parser's node type
+ * <p>
+ * The graph is all there is; it answers the usual questions about a document:
+ * </p>
+ * {@snippet :
+ * MutableGraph<JsonNode<JsonValue>, Step> g = JsonTree.of(json, elements, members);
+ * JsonNode<JsonValue> root = g.sources().iterator().next();           // the only source
+ * g.predecessorsOf(node);                                              // the parent, and the step from it
+ * g.shortestPath(root, node).orElseThrow().labels();                   // the steps from the root
+ * g.sinks().stream().filter(n -> n instanceof JsonNode.Leaf<JsonValue>); // the leaves
+ * }
+ *
+ * <p>
+ * The graph is mutable so that it can be extended, e.g. by edges for references
+ * within the document, before taking an immutable snapshot with
+ * {@link MutableGraph#immutable()}.
+ * </p>
+ *
  */
-public record JsonTree<J>(JsonNode<J> root, ImmutableGraph<JsonNode<J>, Step> graph) {
+public final class JsonTree {
+
+    private JsonTree() {}
 
     /**
-     * Canonical constructor.
-     *
-     * @param root  the node of the whole document
-     * @param graph the structure, which must contain {@code root}
-     */
-    public JsonTree {
-        requireNonNull(root);
-        if (!graph.contains(root)) {
-            throw new IllegalArgumentException("root not in graph");
-        }
-    }
-
-    /**
-     * Converts a document of any JSON parser.
-     * A node for which {@code elements} returns non-{@code null} is an array;
+     * Converts a document of any JSON parser into a directed tree whose only
+     * source is the node of {@code root}.
+     * A value for which {@code elements} returns non-{@code null} is an array;
      * otherwise, one for which {@code members} returns non-{@code null} is an object;
-     * otherwise it is a leaf. Each function is called at most once per node.
+     * otherwise it is a leaf. Each function is called at most once per value.
      * The document is traversed without recursion, so deep nesting is fine.
      *
      * @param root     the document
      * @param elements the elements of an array; {@code null} for anything else
      * @param members  the members of an object, name to value; {@code null} for anything else
      * @param <J>      the parser's node type
-     * @return the tree
+     * @return a new graph of the document
      */
-    public static <J> JsonTree<J> of(
+    public static <J> MutableGraph<JsonNode<J>, Step> of(
             J root,
             Function<? super J, ? extends @Nullable Iterable<? extends J>> elements,
             Function<? super J, ? extends @Nullable Iterable<? extends Map.Entry<String, ? extends J>>> members) {
@@ -108,7 +111,7 @@ public record JsonTree<J>(JsonNode<J> root, ImmutableGraph<JsonNode<J>, Step> gr
                 }
             }
         }
-        return new JsonTree<>(first.node(), g.immutable());
+        return g;
     }
 
     /** a node whose children are still to be added */
@@ -126,66 +129,5 @@ public record JsonTree<J>(JsonNode<J> root, ImmutableGraph<JsonNode<J>, Step> gr
         var mem = members.apply(value);
         if (mem != null) return new Pending<>(new JsonNode.ObjectNode<>(value), null, mem);
         return new Pending<>(new JsonNode.Leaf<>(value), null, null);
-    }
-
-    // navigation
-
-    /**
-     * One step down.
-     *
-     * @param node a node of this tree
-     * @param step the step
-     * @return the child reached by the step, or empty if there is none
-     */
-    public Optional<JsonNode<J>> child(JsonNode<J> node, Step step) {
-        return graph.successorsOf(node).stream().filter(e -> e.label().equals(step)).map(Edge::to).findFirst();
-    }
-
-    /**
-     * Several steps down from the root.
-     *
-     * @param steps the steps
-     * @return the node reached, or empty if a step leads nowhere
-     */
-    public Optional<JsonNode<J>> at(Step... steps) {
-        Optional<JsonNode<J>> node = Optional.of(root);
-        for (var step : steps) node = node.flatMap(n -> child(n, step));
-        return node;
-    }
-
-    /**
-     * One step up.
-     *
-     * @param node a node of this tree
-     * @return the edge from the parent, holding the parent and the step; empty for the root
-     */
-    public Optional<Edge<JsonNode<J>, Step>> parent(JsonNode<J> node) {
-        return graph.predecessorsOf(node).stream().findFirst();
-    }
-
-    /**
-     * The route from the root, found by walking up.
-     *
-     * @param node a node of this tree
-     * @return the steps leading from the root to the node; empty for the root
-     */
-    public List<Step> stepsTo(JsonNode<J> node) {
-        var steps = new ArrayDeque<Step>();
-        for (var up = parent(node); up.isPresent(); up = parent(up.get().from())) {
-            steps.addFirst(up.get().label());
-        }
-        return List.copyOf(steps);
-    }
-
-    /**
-     * @param test the condition on the parser's node
-     * @return the leaves whose value meets the condition
-     */
-    public List<JsonNode.Leaf<J>> leaves(Predicate<? super J> test) {
-        var result = new ArrayList<JsonNode.Leaf<J>>();
-        for (var n : graph.sinks()) {
-            if (n instanceof JsonNode.Leaf<J> leaf && test.test(leaf.value())) result.add(leaf);
-        }
-        return List.copyOf(result);
     }
 }

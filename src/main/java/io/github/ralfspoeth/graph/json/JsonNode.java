@@ -3,8 +3,8 @@ package io.github.ralfspoeth.graph.json;
 import static java.util.Objects.requireNonNull;
 
 /**
- * A position in a {@link JsonTree}: an object, an array or a leaf, holding the
- * parser's own node found there.
+ * A node of a graph made by {@link JsonTree}, i.e. a position in a document:
+ * an object, an array or a leaf, holding the parser's own node found there.
  *
  * <p>
  * Nodes are compared by identity, not by their values: equal values at

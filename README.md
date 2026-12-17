@@ -127,27 +127,35 @@ graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependenci
 
 ## JSON
 
-`JsonTree` turns the document of any JSON parser into a graph, given just how to get an array's
-elements and an object's members. There is one node per position, so equal values at different
-places stay apart, and each node keeps the parser's own node. Edges are labeled with a `Step`:
-`Member(name)` or `Index(i)`.
+`JsonTree.of` turns the document of any JSON parser into a `MutableGraph`, given just how to get an
+array's elements and an object's members. There is one `JsonNode` per position, so equal values at
+different places stay apart, and each node keeps the parser's own node. Edges are labeled with a
+`Step`: `Member(name)` or `Index(i)`.
 
 ```java
 // Greyson
-JsonTree<JsonValue> tree = JsonTree.of(json,
+MutableGraph<JsonNode<JsonValue>, Step> g = JsonTree.of(json,
         v -> v instanceof JsonArray a ? a.elements() : null,
         v -> v instanceof JsonObject o ? o.members().entrySet() : null);
 
 // Jackson, whose node type is com.fasterxml.jackson.databind.JsonNode
-JsonTree<com.fasterxml.jackson.databind.JsonNode> fromJackson = JsonTree.of(jacksonRoot,
+var fromJackson = JsonTree.of(jacksonRoot,
         n -> n.isArray() ? n : null,
         n -> n.isObject() ? n.properties() : null);
-
-tree.at(new Step.Member("deps"), new Step.Index(1));   // down
-tree.stepsTo(node);                                    // up: [Member[name=deps], Index[i=1]]
-tree.leaves(v -> v.equals(target));                    // by value
-tree.graph().layers();                                 // and everything a Graph offers
 ```
+
+The graph itself answers the usual questions about a document:
+
+```java
+var root = g.sources().iterator().next();             // the only source
+g.successorsOf(node);                                 // the members or elements, in document order
+g.predecessorsOf(node);                               // the parent, and the step from it
+g.shortestPath(root, node).orElseThrow().labels();    // the steps from the root: [Member[name=deps], Index[i=1]]
+g.layers();                                           // the document level by level
+```
+
+Being mutable, the graph can be extended, e.g. by edges for references within the document,
+before `immutable()` takes a snapshot.
 
 ## License
 

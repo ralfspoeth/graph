@@ -1,7 +1,7 @@
 package io.github.ralfspoeth.graph.json;
 
 /**
- * The label of an edge in a {@link JsonTree}: the step from an object or array
+ * The label of an edge in a graph made by {@link JsonTree}: the step from an object or array
  * to one of its children.
  */
 public sealed interface Step {
