@@ -20,8 +20,7 @@
     <name>Java Graph Library</name>
     <description>
         Directed and undirected graphs with labeled edges for Java: mutable and immutable
-        graphs, the usual graph algorithms, lazy traversals, and JSON documents of any parser
-        as graphs.
+        graphs, the usual graph algorithms, and lazy traversals.
     </description>
     <scm>
         <url>scm:git:https://github.com/ralfspoeth/graph</url>

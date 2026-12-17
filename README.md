@@ -1,7 +1,7 @@
 # Java Graph Library
 
 Directed and undirected graphs with labeled edges for Java 25: mutable and immutable graphs, the
-usual graph algorithms, lazy traversals, and JSON documents of any parser as graphs.
+usual graph algorithms, and lazy traversals.
 
 ```xml
 <dependency>
@@ -22,8 +22,6 @@ usual graph algorithms, lazy traversals, and JSON documents of any parser as gra
 * `Weights<W>`: how weights of any type add up and compare.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
-* `JsonTree<J>`, in package `io.github.ralfspoeth.graph.json`: a JSON document of any parser
-  as a graph.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once and
 can be traversed both ways. Nodes are compared by `equals`. Two nodes may be connected by several
@@ -70,7 +68,7 @@ Graph.<String, Integer>directed()                           // or plain nodes an
 
 The most general way is `unfold`: start from roots with a single function returning each node's
 outgoing edges, label and successor together. `discover` is `unfold` with labels computed from both
-ends, and `JsonTree` (below) is built on it as well:
+ends; see also the JSON example below:
 
 ```java
 // a finite automaton, edges labeled with the input that leads to the next state
@@ -140,24 +138,32 @@ Traversal.<File>ofTree(f -> f.isDirectory() ? List.of(f.listFiles()) : List.of()
 graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependencies first
 ```
 
-## JSON
+## Example: JSON
 
-`JsonTree.of` turns the document of any JSON parser into a `MutableGraph`, given just how to get an
-array's elements and an object's members. There is one `JsonNode` per position, so equal values at
-different places stay apart, and each node keeps the parser's own node. Edges are labeled with a
-`Step`: `Member(name)` or `Index(i)`. Under the hood it is an `unfold` from the root, whose function
-returns each node's steps and children.
+With `unfold`, a JSON document becomes a tree with one node per position and edges labeled by
+member name or index. Nodes compare by identity, so equal values at different positions stay apart.
+Here with the [Greyson](https://github.com/ralfspoeth/greyson) parser:
 
 ```java
-// Greyson
-MutableGraph<JsonNode<JsonValue>, Step> g = JsonTree.of(json,
-        v -> v instanceof JsonArray a ? a.elements() : null,
-        v -> v instanceof JsonObject o ? o.members().entrySet() : null);
+sealed interface Step {
+    record Member(String name) implements Step {}
+    record Index(int i) implements Step {}
+}
 
-// Jackson, whose node type is com.fasterxml.jackson.databind.JsonNode
-var fromJackson = JsonTree.of(jacksonRoot,
-        n -> n.isArray() ? n : null,
-        n -> n.isObject() ? n.properties() : null);
+final class Node {                                    // a class, not a record: identity, not value
+    final JsonValue value;
+    Node(JsonValue value) { this.value = value; }
+}
+
+var g = Graph.<Node, Step>directed().unfold(List.of(new Node(json)), n -> switch (n.value) {
+    case JsonArray a -> IntStream.range(0, a.elements().size())
+            .mapToObj(i -> Map.entry((Step) new Step.Index(i), new Node(a.elements().get(i))))
+            .toList();
+    case JsonObject o -> o.members().entrySet().stream()
+            .map(m -> Map.entry((Step) new Step.Member(m.getKey()), new Node(m.getValue())))
+            .toList();
+    default -> null;                                  // a leaf
+});
 ```
 
 The graph itself answers the usual questions about a document:
@@ -170,8 +176,9 @@ g.shortestPath(root, node).orElseThrow().labels();    // the steps from the root
 g.layers();                                           // the document level by level
 ```
 
-Being mutable, the graph can be extended, e.g. by edges for references within the document,
-before `immutable()` takes a snapshot.
+The tests contain `JsonTree`, a version for any parser given just how to get an array's elements and
+an object's members (see `src/test/java/io/github/ralfspoeth/graph/json`). JSON is an example here,
+not part of the library, which has no JSON dependency.
 
 ## License
 
