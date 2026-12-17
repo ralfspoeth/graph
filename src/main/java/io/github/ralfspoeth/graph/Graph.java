@@ -84,6 +84,44 @@ public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
     }
 
     /**
+     * Starts a directed graph: returns a new, empty {@link MutableGraph}, which
+     * {@link MutableGraph#immutable()} turns into an {@link ImmutableGraph} once built.
+     * {@snippet :
+     * Map<String, List<String>> deps = Map.of("app", List.of("lib", "core"), "lib", List.of("core"));
+     * ImmutableGraph<String, Void> g = Graph.<String, Void>directed()
+     *         .addAll(List.of("app", "lib", "core"), deps::get)
+     *         .immutable();
+     * }
+     *
+     * @param <T> the type of the nodes
+     * @param <L> the type of the edge labels
+     * @return a new, empty, directed mutable graph
+     */
+    static <T, L> MutableGraph<T, L> directed() {
+        return new MutableGraph<>(true);
+    }
+
+    /**
+     * Starts an undirected graph: returns a new, empty {@link MutableGraph}, see {@link #directed()}.
+     *
+     * @param <T> the type of the nodes
+     * @param <L> the type of the edge labels
+     * @return a new, empty, undirected mutable graph
+     */
+    static <T, L> MutableGraph<T, L> undirected() {
+        return new MutableGraph<>(false);
+    }
+
+    /**
+     * @param <T> the type of the nodes
+     * @param <L> the type of the edge labels
+     * @return an empty, directed, immutable graph
+     */
+    static <T, L> ImmutableGraph<T, L> empty() {
+        return new ImmutableGraph<>(true);
+    }
+
+    /**
      * @return {@code true} if the graph is directed, {@code false} if undirected
      */
     boolean isDirected();

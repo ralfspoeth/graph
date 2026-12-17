@@ -19,7 +19,7 @@ class WeightedGraphTest {
 
     /** two routes from A to C: via B (short but slow) or direct (long but fast) */
     private static ImmutableGraph<String, Road> roads() {
-        return MutableGraph.<String, Road>undirected()
+        return Graph.<String, Road>undirected()
                 .link("A", "B", new Road("ab", "10.5", 60))
                 .link("B", "C", new Road("bc", "20.25", 60))
                 .link("A", "C", new Road("ac", "50", 45))
@@ -57,7 +57,7 @@ class WeightedGraphTest {
     @Test
     void customWeights() {
         // bottleneck: a path weighs as much as its heaviest edge
-        var g = MutableGraph.<String, Integer>directed().link("a", "b", 1).link("b", "c", 1).link("a", "c", 5);
+        var g = Graph.<String, Integer>directed().link("a", "b", 1).link("b", "c", 1).link("a", "c", 5);
         var bottleneck = Weights.of(0, Math::max);
         assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", i -> i, bottleneck).orElseThrow().nodes());
         assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", i -> i, Weights.integers()).orElseThrow().nodes());
@@ -66,7 +66,7 @@ class WeightedGraphTest {
 
     @Test
     void negativeWeightsAreRejected() {
-        var g = MutableGraph.<String, Double>directed().link("a", "b", -1.0);
+        var g = Graph.<String, Double>directed().link("a", "b", -1.0);
         assertThrows(IllegalArgumentException.class, () -> g.shortestPath("a", "b", d -> d, Weights.doubles()));
     }
 }

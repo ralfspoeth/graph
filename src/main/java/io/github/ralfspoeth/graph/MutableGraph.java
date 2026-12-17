@@ -8,9 +8,10 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * A modifiable {@link Graph}, which also serves as the builder of
- * {@link ImmutableGraph}s:
+ * {@link ImmutableGraph}s. Start one with {@link Graph#directed()} or
+ * {@link Graph#undirected()}:
  * {@snippet :
- * var g = MutableGraph.<String, Integer>directed()
+ * var g = Graph.<String, Integer>directed()
  *         .link("a", "b", 1)
  *         .link("b", "c", 2)
  *         .immutable();
@@ -23,14 +24,7 @@ import static java.util.Objects.requireNonNull;
  */
 public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Graph<T, L> {
 
-    /**
-     * Creates an empty directed graph.
-     */
-    public MutableGraph() {
-        super(true);
-    }
-
-    private MutableGraph(boolean directed) {
+    MutableGraph(boolean directed) {
         super(directed);
     }
 
@@ -42,24 +36,6 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      */
     public MutableGraph(Graph<T, L> graph) {
         super(graph);
-    }
-
-    /**
-     * @param <T> the type of the nodes
-     * @param <L> the type of the edge labels
-     * @return an empty directed graph
-     */
-    public static <T, L> MutableGraph<T, L> directed() {
-        return new MutableGraph<>(true);
-    }
-
-    /**
-     * @param <T> the type of the nodes
-     * @param <L> the type of the edge labels
-     * @return an empty undirected graph
-     */
-    public static <T, L> MutableGraph<T, L> undirected() {
-        return new MutableGraph<>(false);
     }
 
     /**
@@ -126,7 +102,7 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      * Adds the given nodes and edges. Both ends of each edge must be among
      * {@code nodes} or contained in this graph already; otherwise nothing is added.
      * {@snippet :
-     * var g = MutableGraph.<String, Integer>undirected()
+     * var g = Graph.<String, Integer>undirected()
      *         .addAll(List.of("a", "b", "c"), List.of(new Edge<>("a", "b", 1), new Edge<>("b", "c", 2)));
      * }
      *
@@ -173,7 +149,7 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      * {@code b} as successor of {@code a} and {@code a} as successor of {@code b}
      * with equal labels yields a single edge.
      * {@snippet :
-     * var g = MutableGraph.<Integer, Integer>directed()
+     * var g = Graph.<Integer, Integer>directed()
      *         .addAll(List.of(1, 2, 3, 4, 6), n -> List.of(2 * n), (from, to) -> to - from);
      * // fails: 8, the successor of 4, is not among the nodes
      * }
@@ -228,7 +204,7 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      * be finitely many.
      * {@snippet :
      * // the Collatz sequence of 6
-     * var g = MutableGraph.<Integer, Void>directed()
+     * var g = Graph.<Integer, Void>directed()
      *         .discover(List.of(6), n -> n == 1 ? List.of() : List.of(n % 2 == 0 ? n / 2 : 3 * n + 1));
      * // 6 -> 3 -> 10 -> 5 -> 16 -> 8 -> 4 -> 2 -> 1
      * }

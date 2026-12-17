@@ -13,7 +13,7 @@ class UndirectedGraphTest {
 
     /** a - b - c, plus isolated d */
     private static MutableGraph<String, Integer> line() {
-        return MutableGraph.<String, Integer>undirected().link("a", "b", 1).link("b", "c", 2).add("d");
+        return Graph.<String, Integer>undirected().link("a", "b", 1).link("b", "c", 2).add("d");
     }
 
     @Test
@@ -85,14 +85,14 @@ class UndirectedGraphTest {
         assertFalse(g.hasCycles(), "a single edge is no cycle");
         g.link("c", "a", 3);
         assertTrue(g.hasCycles());
-        assertTrue(MutableGraph.<String, Integer>undirected().link("a", "a", 0).hasCycles());
-        assertTrue(MutableGraph.<String, Integer>undirected().link("a", "b", 0).link("b", "a", 1).hasCycles());
+        assertTrue(Graph.<String, Integer>undirected().link("a", "a", 0).hasCycles());
+        assertTrue(Graph.<String, Integer>undirected().link("a", "b", 0).link("b", "a", 1).hasCycles());
         assertThrows(UnsupportedOperationException.class, g::topologicalOrder);
     }
 
     @Test
     void selfLoop() {
-        var g = MutableGraph.<String, Integer>undirected().link("a", "a", 0);
+        var g = Graph.<String, Integer>undirected().link("a", "a", 0);
         assertEquals(1, g.edgeCount());
         assertEquals(Set.of(new Edge<>("a", "a", 0)), g.successorsOf("a"));
         g.unlink("a", "a");
@@ -101,16 +101,16 @@ class UndirectedGraphTest {
 
     @Test
     void equalityIgnoresOrientation() {
-        var g1 = MutableGraph.<String, Integer>undirected().link("a", "b", 1);
-        var g2 = MutableGraph.<String, Integer>undirected().link("b", "a", 1);
+        var g1 = Graph.<String, Integer>undirected().link("a", "b", 1);
+        var g2 = Graph.<String, Integer>undirected().link("b", "a", 1);
         assertEquals(g1, g2);
         assertEquals(g1.hashCode(), g2.hashCode());
-        assertNotEquals(g1, MutableGraph.<String, Integer>directed().link("a", "b", 1));
+        assertNotEquals(g1, Graph.<String, Integer>directed().link("a", "b", 1));
     }
 
     @Test
     void immutableUndirected() {
-        var g = MutableGraph.<String, String>undirected()
+        var g = Graph.<String, String>undirected()
                 .addAll(List.of("a", "b"), List.of(new Edge<>("a", "b", "x")))
                 .immutable();
         assertEquals(Set.of("a", "b"), new HashSet<>(g.reachableFrom("b")));

@@ -11,7 +11,7 @@ class GraphTest {
 
     /** a -1-> b -2-> d, a -3-> c -4-> d, plus isolated e */
     private static MutableGraph<String, Integer> diamond() {
-        return MutableGraph.<String, Integer>directed()
+        return Graph.<String, Integer>directed()
                 .link("a", "b", 1)
                 .link("b", "d", 2)
                 .link("a", "c", 3)
@@ -21,7 +21,7 @@ class GraphTest {
 
     @Test
     void emptyGraph() {
-        var g = ImmutableGraph.<String, Integer>empty();
+        var g = Graph.<String, Integer>empty();
         assertTrue(g.isEmpty());
         assertTrue(g.isDirected());
         assertFalse(g.hasCycles());
@@ -49,7 +49,7 @@ class GraphTest {
 
     @Test
     void multipleLabelsBetweenSameNodes() {
-        var g = MutableGraph.<String, Integer>directed().link("a", "b", 1).link("a", "b", 2).link("a", "b", 2);
+        var g = Graph.<String, Integer>directed().link("a", "b", 1).link("a", "b", 2).link("a", "b", 2);
         assertEquals(2, g.edgeCount());
         g.unlink("a", "b", 1);
         assertEquals(1, g.edgeCount());
@@ -60,7 +60,7 @@ class GraphTest {
 
     @Test
     void nullLabels() {
-        var g = new MutableGraph<String, Void>().link("a", "b");
+        var g = Graph.<String, Void>directed().link("a", "b");
         assertTrue(g.containsEdge("a", "b", null));
         assertEquals(List.of(Arrays.asList((Void) null)), g.paths("a", "b").stream().map(Path::labels).toList());
     }
@@ -168,7 +168,7 @@ class GraphTest {
         var copy = i.mutable();
         assertNotSame(copy, i.mutable());
         assertEquals(i, copy);
-        assertFalse(MutableGraph.undirected().link("x", "y").immutable().mutable().isDirected());
+        assertFalse(Graph.undirected().link("x", "y").immutable().mutable().isDirected());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package io.github.ralfspoeth.graph.json;
 
+import io.github.ralfspoeth.graph.Graph;
 import io.github.ralfspoeth.graph.Graph.Edge;
 import io.github.ralfspoeth.graph.ImmutableGraph;
 import io.github.ralfspoeth.graph.MutableGraph;
@@ -74,7 +75,7 @@ public record JsonDocument(JsonNode root, ImmutableGraph<JsonNode, JsonDocument.
     // from and to JsonValue
 
     public static JsonDocument of(JsonValue value) {
-        var g = MutableGraph.<JsonNode, L>directed();
+        var g = Graph.<JsonNode, L>directed();
         var root = add(g, value);
         return new JsonDocument(root, g.immutable());
     }
