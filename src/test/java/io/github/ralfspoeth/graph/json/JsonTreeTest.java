@@ -1,5 +1,6 @@
 package io.github.ralfspoeth.graph.json;
 
+import io.github.ralfspoeth.graph.Graph;
 import io.github.ralfspoeth.graph.Traversal;
 import io.github.ralfspoeth.graph.json.Step.Index;
 import io.github.ralfspoeth.graph.json.Step.Member;
@@ -27,8 +28,8 @@ class JsonTreeTest {
 
     private static JsonTree<JsonValue> tree(JsonValue json) {
         return JsonTree.of(json,
-                v -> v instanceof JsonArray a ? a.elements() : null,
-                v -> v instanceof JsonObject o ? o.members().entrySet() : null);
+                v -> v instanceof JsonArray(List<JsonValue> elements) ? elements : null,
+                v -> v instanceof JsonObject(Map<String, JsonValue> members) ? members.entrySet() : null);
     }
 
     /** back to Greyson, from the structure only: leaves are taken from the tree, containers rebuilt */
@@ -87,7 +88,7 @@ class JsonTreeTest {
     void emptyContainersAreNotLeaves() {
         var t = tree(parse("{\"a\": [], \"b\": {}, \"c\": 0}"));
         assertEquals(3, t.graph().sinks().size());
-        assertEquals(1, t.leaves(v -> true).size());
+        assertEquals(1, t.leaves(_ -> true).size());
         assertInstanceOf(JsonNode.ArrayNode.class, t.at(new Member("a")).orElseThrow());
         assertInstanceOf(JsonNode.ObjectNode.class, t.at(new Member("b")).orElseThrow());
     }
@@ -118,7 +119,7 @@ class JsonTreeTest {
     void elementsKeepTheirOrder() {
         var t = tree(parse("[\"c\", \"a\", \"b\"]"));
         assertEquals(List.of(new Index(0), new Index(1), new Index(2)),
-                t.graph().successorsOf(t.root()).stream().map(e -> e.label()).toList());
+                t.graph().successorsOf(t.root()).stream().map(Graph.Edge::label).toList());
         assertEquals(List.of(new JsonString("c"), new JsonString("a"), new JsonString("b")),
                 t.graph().successorsOf(t.root()).stream().map(e -> e.to().value()).toList());
     }
@@ -146,7 +147,7 @@ class JsonTreeTest {
         var t = JsonTree.of(doc,
                 o -> o instanceof List<?> l ? l : null,
                 o -> o instanceof Map<?, ?> m
-                        ? m.entrySet().stream().map(e -> Map.entry(e.getKey().toString(), (Object) e.getValue())).toList()
+                        ? m.entrySet().stream().map(e -> Map.entry(e.getKey().toString(), e.getValue())).toList()
                         : null);
         assertEquals(6, t.graph().size());
         assertEquals(2, t.leaves("a"::equals).size());
@@ -157,7 +158,7 @@ class JsonTreeTest {
     void deepNestingDoesNotOverflow() {
         // an array nested 100 000 levels deep, given as numbers: n's only element is n + 1
         int depth = 100_000;
-        var t = JsonTree.<Integer>of(0, n -> n < depth ? List.of(n + 1) : null, n -> null);
+        var t = JsonTree.of(0, n -> n < depth ? List.of(n + 1) : null, _ -> null);
         assertEquals(depth + 1, t.graph().size());
         var deepest = t.leaves(n -> n == depth).getFirst();
         assertEquals(depth, t.stepsTo(deepest).size());
@@ -169,9 +170,9 @@ class JsonTreeTest {
         JsonTree.of(PROJECT,
                 v -> {
                     calls.add(v);
-                    return v instanceof JsonArray a ? a.elements() : null;
+                    return v instanceof JsonArray(List<JsonValue> elements) ? elements : null;
                 },
-                v -> v instanceof JsonObject o ? o.members().entrySet() : null);
+                v -> v instanceof JsonObject(Map<String, JsonValue> members) ? members.entrySet() : null);
         assertEquals(10, calls.size());
     }
 }
