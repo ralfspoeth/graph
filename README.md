@@ -68,6 +68,20 @@ Graph.<String, Integer>directed()                           // or plain nodes an
         .addAll(List.of("a", "b"), List.of(new Graph.Edge<>("a", "b", 1)));
 ```
 
+The most general way is `unfold`: start from roots with a single function returning each node's
+outgoing edges, label and successor together. `discover` is `unfold` with labels computed from both
+ends, and `JsonTree` (below) is built on it as well:
+
+```java
+// a finite automaton, edges labeled with the input that leads to the next state
+Map<String, Map<Character, String>> transitions = Map.of(
+        "start", Map.of('a', "s1"),
+        "s1", Map.of('b', "s2", 'c', "start"));
+
+Graph.<String, Character>directed()
+        .unfold(List.of("start"), s -> transitions.getOrDefault(s, Map.of()).entrySet());
+```
+
 ## Weights
 
 Weights are not stored separately. Weighted algorithms read them from the labels, so one graph can
@@ -131,7 +145,8 @@ graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependenci
 `JsonTree.of` turns the document of any JSON parser into a `MutableGraph`, given just how to get an
 array's elements and an object's members. There is one `JsonNode` per position, so equal values at
 different places stay apart, and each node keeps the parser's own node. Edges are labeled with a
-`Step`: `Member(name)` or `Index(i)`.
+`Step`: `Member(name)` or `Index(i)`. Under the hood it is an `unfold` from the root, whose function
+returns each node's steps and children.
 
 ```java
 // Greyson

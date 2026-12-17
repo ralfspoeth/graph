@@ -437,9 +437,7 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
         for (T n = to; !n.equals(from); n = via.get(n).from()) {
             chain.addFirst(via.get(n));
         }
-        var path = Path.<T, L>of(from);
-        for (var e : chain) path = path.append(e);
-        return path;
+        return Path.ofChain(from, chain);
     }
 
     /**

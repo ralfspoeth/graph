@@ -4,7 +4,9 @@ import io.github.ralfspoeth.graph.Graph;
 import io.github.ralfspoeth.graph.MutableGraph;
 import org.jspecify.annotations.Nullable;
 
-import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 
@@ -75,7 +77,8 @@ public final class JsonTree {
      * A value for which {@code elements} returns non-{@code null} is an array;
      * otherwise, one for which {@code members} returns non-{@code null} is an object;
      * otherwise it is a leaf. Each function is called at most once per value.
-     * The document is traversed without recursion, so deep nesting is fine.
+     * The graph is grown with {@link MutableGraph#unfold}, breadth-first and without
+     * recursion, so deep nesting is fine.
      *
      * @param root     the document
      * @param elements the elements of an array; {@code null} for anything else
@@ -87,47 +90,66 @@ public final class JsonTree {
             J root,
             Function<? super J, ? extends @Nullable Iterable<? extends J>> elements,
             Function<? super J, ? extends @Nullable Iterable<? extends Map.Entry<String, ? extends J>>> members) {
-        requireNonNull(elements);
-        requireNonNull(members);
-        var g = Graph.<JsonNode<J>, Step>directed();
-        var first = classify(root, elements, members);
-        g.add(first.node());
-        var stack = new ArrayDeque<Pending<J>>();
-        stack.push(first);
-        while (!stack.isEmpty()) {
-            var p = stack.pop();
-            if (p.elements() != null) {
-                int i = 0;
-                for (J element : p.elements()) {
-                    var child = classify(element, elements, members);
-                    g.link(p.node(), child.node(), new Step.Index(i++));
-                    stack.push(child);
-                }
-            } else if (p.members() != null) {
-                for (var member : p.members()) {
-                    var child = classify(member.getValue(), elements, members);
-                    g.link(p.node(), child.node(), new Step.Member(requireNonNull(member.getKey(), "member name")));
-                    stack.push(child);
-                }
-            }
-        }
-        return g;
+        var unfolder = new Unfolder<>(requireNonNull(elements), requireNonNull(members));
+        return Graph.<JsonNode<J>, Step>directed()
+                .unfold(List.of(unfolder.node(root)), unfolder::children);
     }
 
-    /** a node whose children are still to be added */
-    private record Pending<J>(JsonNode<J> node,
-                              @Nullable Iterable<? extends J> elements,
-                              @Nullable Iterable<? extends Map.Entry<String, ? extends J>> members) {}
+    /**
+     * Wraps values into nodes, remembering the children obtained while
+     * classifying a value until {@link MutableGraph#unfold} asks for them,
+     * so that each function is called at most once per value.
+     */
+    private static final class Unfolder<J> {
+        private final Function<? super J, ? extends @Nullable Iterable<? extends J>> elements;
+        private final Function<? super J, ? extends @Nullable Iterable<? extends Map.Entry<String, ? extends J>>> members;
+        private final Map<JsonNode<J>, Iterable<?>> pending = new IdentityHashMap<>();
 
-    private static <J> Pending<J> classify(
-            J value,
-            Function<? super J, ? extends @Nullable Iterable<? extends J>> elements,
-            Function<? super J, ? extends @Nullable Iterable<? extends Map.Entry<String, ? extends J>>> members) {
-        requireNonNull(value, "JSON value");
-        var el = elements.apply(value);
-        if (el != null) return new Pending<>(new JsonNode.ArrayNode<>(value), el, null);
-        var mem = members.apply(value);
-        if (mem != null) return new Pending<>(new JsonNode.ObjectNode<>(value), null, mem);
-        return new Pending<>(new JsonNode.Leaf<>(value), null, null);
+        Unfolder(Function<? super J, ? extends @Nullable Iterable<? extends J>> elements,
+                 Function<? super J, ? extends @Nullable Iterable<? extends Map.Entry<String, ? extends J>>> members) {
+            this.elements = elements;
+            this.members = members;
+        }
+
+        /** the node of a value, an array if it has elements, else an object if it has members, else a leaf */
+        JsonNode<J> node(J value) {
+            requireNonNull(value, "JSON value");
+            var el = elements.apply(value);
+            if (el != null) {
+                var node = new JsonNode.ArrayNode<>(value);
+                pending.put(node, el);
+                return node;
+            }
+            var mem = members.apply(value);
+            if (mem != null) {
+                var node = new JsonNode.ObjectNode<>(value);
+                pending.put(node, mem);
+                return node;
+            }
+            return new JsonNode.Leaf<>(value);
+        }
+
+        /** the children of a node, each with the step leading there */
+        @SuppressWarnings("unchecked")
+        List<Map.Entry<Step, JsonNode<J>>> children(JsonNode<J> node) {
+            var raw = pending.remove(node);
+            var result = new ArrayList<Map.Entry<Step, JsonNode<J>>>();
+            switch (node) {
+                case JsonNode.ArrayNode<J> _ -> {
+                    int i = 0;
+                    for (J element : (Iterable<? extends J>) requireNonNull(raw)) {
+                        result.add(Map.entry(new Step.Index(i++), node(element)));
+                    }
+                }
+                case JsonNode.ObjectNode<J> _ -> {
+                    for (var member : (Iterable<? extends Map.Entry<String, ? extends J>>) requireNonNull(raw)) {
+                        var name = requireNonNull(member.getKey(), "member name");
+                        result.add(Map.entry(new Step.Member(name), node(member.getValue())));
+                    }
+                }
+                case JsonNode.Leaf<J> _ -> {}
+            }
+            return result;
+        }
     }
 }

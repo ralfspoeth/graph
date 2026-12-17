@@ -222,6 +222,45 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
                                        BiFunction<? super T, ? super T, ? extends L> label) {
         requireNonNull(successors);
         requireNonNull(label);
+        return unfold(roots, from -> {
+            var next = successorsOf(successors, from);
+            var result = new ArrayList<Map.Entry<L, T>>(next.size());
+            for (T to : next) {
+                requireNonNull(to, () -> "null successor of " + from);
+                result.add(new AbstractMap.SimpleImmutableEntry<>(label.apply(from, to), to));
+            }
+            return result;
+        });
+    }
+
+    /**
+     * Adds the given roots and, following {@code successors} breadth-first,
+     * every node reachable from them together with the labeled edges leading
+     * there. The successor function yields, per node, the label of each outgoing
+     * edge and the node it leads to; it is called once per node discovered, which
+     * must be finitely many.
+     * This is the most general way to grow a graph from its roots: the label
+     * comes along with the successor instead of being computed from both ends.
+     * {@snippet :
+     * // a finite automaton, edges labeled with the input leading to the next state
+     * Map<String, Map<Character, String>> transitions = Map.of(
+     *         "start", Map.of('a', "s1"),
+     *         "s1", Map.of('b', "s2", 'c', "start"));
+     * var g = Graph.<String, Character>directed()
+     *         .unfold(List.of("start"), s -> transitions.getOrDefault(s, Map.of()).entrySet());
+     * }
+     *
+     * @param roots      the nodes to start from
+     * @param successors the outgoing edges of a node, each as label and successor;
+     *                   may return {@code null} for none; a label may be {@code null}
+     *                   where {@code L} admits it, which
+     *                   {@link AbstractMap.SimpleImmutableEntry} does, unlike {@link Map#entry}
+     * @return this graph
+     */
+    public MutableGraph<T, L> unfold(
+            Collection<? extends T> roots,
+            Function<? super T, ? extends @Nullable Iterable<? extends Map.Entry<? extends L, ? extends T>>> successors) {
+        requireNonNull(successors);
         var seen = new HashSet<T>();
         var queue = new ArrayDeque<T>();
         for (T r : roots) {
@@ -230,11 +269,14 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
         while (!queue.isEmpty()) {
             T from = queue.poll();
             addNode(from);
-            for (T to : successorsOf(successors, from)) {
-                requireNonNull(to, () -> "null successor of " + from);
+            var next = successors.apply(from);
+            if (next == null) continue;
+            for (var e : next) {
+                T to = requireNonNull(requireNonNull(e, () -> "null edge from " + from).getValue(),
+                        () -> "null successor of " + from);
                 if (seen.add(to)) queue.add(to);
                 addNode(to);
-                addEdge(new Edge<>(from, to, label.apply(from, to)));
+                addEdge(new Edge<T, L>(from, to, e.getKey()));
             }
         }
         return this;

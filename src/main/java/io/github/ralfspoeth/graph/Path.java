@@ -4,6 +4,7 @@ import io.github.ralfspoeth.graph.Graph.Edge;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
 import java.util.function.Function;
@@ -38,6 +39,11 @@ public final class Path<T, L extends @Nullable Object> implements Iterable<Edge<
      */
     public static <T, L extends @Nullable Object> Path<T, L> of(T anchor) {
         return new Path<>(requireNonNull(anchor), List.of());
+    }
+
+    /** a path of the given chain of edges, which the caller guarantees to be connected */
+    static <T, L extends @Nullable Object> Path<T, L> ofChain(T anchor, Collection<Edge<T, L>> chain) {
+        return new Path<>(requireNonNull(anchor), List.copyOf(chain));
     }
 
     /**
