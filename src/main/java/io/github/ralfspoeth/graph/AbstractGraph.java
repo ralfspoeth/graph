@@ -1,6 +1,7 @@
 package io.github.ralfspoeth.graph;
 
 import io.github.ralfspoeth.graph.Graph.Edge;
+import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Function;
@@ -26,7 +27,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-abstract sealed class AbstractGraph<T, L> permits ImmutableGraph, MutableGraph {
+abstract sealed class AbstractGraph<T, L extends @Nullable Object> permits ImmutableGraph, MutableGraph {
 
     final boolean directed;
     /** the edges, each undirected edge in one orientation only */
@@ -428,7 +429,7 @@ abstract sealed class AbstractGraph<T, L> permits ImmutableGraph, MutableGraph {
      * insertion order. Undirected edges are compared regardless of their orientation.
      */
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         if (this == o) return true;
         if (!(o instanceof AbstractGraph<?, ?> g)
                 || g.directed != directed

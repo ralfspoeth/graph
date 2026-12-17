@@ -3,7 +3,7 @@
 Directed and undirected graphs with labeled edges, for Java 25.
 
 * `Graph<T, L>`: the sealed read-only API, with nodes of type `T` and edge labels of type `L`
-  (any type, `null` allowed). It covers successors and predecessors, sources and sinks,
+  (any type; `null` where the type admits it, e.g. `@Nullable Void`). It covers successors and predecessors, sources and sinks,
   reachability, induced subgraphs, connected components, cycle detection, topological order,
   all simple paths, and the shortest path by edge count or by weight.
 * `MutableGraph<T, L>`: add and remove nodes, link and unlink edges, all chainable;

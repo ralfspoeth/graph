@@ -1,5 +1,7 @@
 package io.github.ralfspoeth.graph;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -22,7 +24,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Graph<T, L> {
+public final class MutableGraph<T, L extends @Nullable Object> extends AbstractGraph<T, L> implements Graph<T, L> {
 
     MutableGraph(boolean directed) {
         super(directed);
@@ -85,7 +87,7 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      * @return this graph
      */
     public MutableGraph<T, L> link(T from, T to) {
-        return link(from, to, null);
+        return link(from, to, noLabel());
     }
 
     /**
@@ -138,8 +140,8 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      *                                  nor contained in this graph
      */
     public MutableGraph<T, L> addAll(Collection<? extends T> nodes,
-                                     Function<? super T, ? extends Collection<? extends T>> successors) {
-        return addAll(nodes, successors, (from, to) -> null);
+                                     Function<? super T, ? extends @Nullable Collection<? extends T>> successors) {
+        return addAll(nodes, successors, (from, to) -> noLabel());
     }
 
     /**
@@ -163,7 +165,7 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      *                                  nor contained in this graph
      */
     public MutableGraph<T, L> addAll(Collection<? extends T> nodes,
-                                     Function<? super T, ? extends Collection<? extends T>> successors,
+                                     Function<? super T, ? extends @Nullable Collection<? extends T>> successors,
                                      BiFunction<? super T, ? super T, ? extends L> label) {
         requireNonNull(successors);
         requireNonNull(label);
@@ -193,8 +195,8 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      * @return this graph
      */
     public MutableGraph<T, L> discover(Collection<? extends T> roots,
-                                       Function<? super T, ? extends Collection<? extends T>> successors) {
-        return discover(roots, successors, (from, to) -> null);
+                                       Function<? super T, ? extends @Nullable Collection<? extends T>> successors) {
+        return discover(roots, successors, (from, to) -> noLabel());
     }
 
     /**
@@ -216,7 +218,7 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
      * @return this graph
      */
     public MutableGraph<T, L> discover(Collection<? extends T> roots,
-                                       Function<? super T, ? extends Collection<? extends T>> successors,
+                                       Function<? super T, ? extends @Nullable Collection<? extends T>> successors,
                                        BiFunction<? super T, ? super T, ? extends L> label) {
         requireNonNull(successors);
         requireNonNull(label);
@@ -239,9 +241,18 @@ public final class MutableGraph<T, L> extends AbstractGraph<T, L> implements Gra
     }
 
     private static <T> Collection<? extends T> successorsOf(
-            Function<? super T, ? extends Collection<? extends T>> successors, T node) {
+            Function<? super T, ? extends @Nullable Collection<? extends T>> successors, T node) {
         var result = successors.apply(node);
         return result == null ? List.of() : result;
+    }
+
+    /**
+     * The label of an unlabeled edge: {@code null}, meant for label types which
+     * admit it, such as {@code @Nullable Void}.
+     */
+    @SuppressWarnings("nullness")
+    private static <L extends @Nullable Object> L noLabel() {
+        return null;
     }
 
     /**

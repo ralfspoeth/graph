@@ -1,6 +1,7 @@
 package io.github.ralfspoeth.graph;
 
 import io.github.ralfspoeth.graph.Graph.Edge;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -17,7 +18,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class Path<T, L> implements Iterable<Edge<T, L>> {
+public final class Path<T, L extends @Nullable Object> implements Iterable<Edge<T, L>> {
 
     private final T anchor;
     private final List<Edge<T, L>> edges;
@@ -35,7 +36,7 @@ public final class Path<T, L> implements Iterable<Edge<T, L>> {
      * @param <L>    the type of the edge labels
      * @return a path of length 0
      */
-    public static <T, L> Path<T, L> of(T anchor) {
+    public static <T, L extends @Nullable Object> Path<T, L> of(T anchor) {
         return new Path<>(requireNonNull(anchor), List.of());
     }
 
@@ -139,7 +140,7 @@ public final class Path<T, L> implements Iterable<Edge<T, L>> {
     }
 
     @Override
-    public boolean equals(Object o) {
+    public boolean equals(@Nullable Object o) {
         return o instanceof Path<?, ?> p && anchor.equals(p.anchor) && edges.equals(p.edges);
     }
 

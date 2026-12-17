@@ -1,5 +1,7 @@
 package io.github.ralfspoeth.graph;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collection;
 
 /**
@@ -19,7 +21,7 @@ import java.util.Collection;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class ImmutableGraph<T, L> extends AbstractGraph<T, L> implements Graph<T, L> {
+public final class ImmutableGraph<T, L extends @Nullable Object> extends AbstractGraph<T, L> implements Graph<T, L> {
 
     ImmutableGraph(boolean directed) {
         super(directed);
@@ -29,7 +31,7 @@ public final class ImmutableGraph<T, L> extends AbstractGraph<T, L> implements G
         super(source);
     }
 
-    static <T, L> ImmutableGraph<T, L> of(boolean directed, Collection<? extends T> nodes,
+    static <T, L extends @Nullable Object> ImmutableGraph<T, L> of(boolean directed, Collection<? extends T> nodes,
                                          Collection<? extends Graph.Edge<T, L>> edges) {
         var g = new ImmutableGraph<T, L>(directed);
         nodes.forEach(g::addNode);

@@ -1,5 +1,7 @@
 package io.github.ralfspoeth.graph;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -25,8 +27,8 @@ import static java.util.Objects.requireNonNull;
  * <p>
  * Nodes are identified by {@link Object#equals(Object) equality}; a graph
  * never contains two equal nodes, and never contains {@code null}.
- * Labels may be of any type and may be {@code null}, e.g. in a
- * {@code Graph<T, Void>} without labels.
+ * Labels may be of any type, and may be {@code null} where the label type admits it,
+ * e.g. in a {@code Graph<T, @Nullable Void>} without labels.
  * Two nodes may be connected by several edges as long as their labels differ.
  * Weights are not a separate property of an edge; weighted algorithms
  * read them from the labels, see {@link Weights}.
@@ -42,7 +44,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
+public sealed interface Graph<T, L extends @Nullable Object> permits ImmutableGraph, MutableGraph {
 
     /**
      * A labeled edge.
@@ -55,7 +57,7 @@ public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
      * @param <T>   the type of the nodes
      * @param <L>   the type of the label
      */
-    record Edge<T, L>(T from, T to, L label) {
+    record Edge<T, L extends @Nullable Object>(T from, T to, L label) {
         /**
          * Canonical constructor; the nodes must not be {@code null}.
          *

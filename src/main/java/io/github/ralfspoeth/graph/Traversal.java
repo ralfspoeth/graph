@@ -1,5 +1,7 @@
 package io.github.ralfspoeth.graph;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -43,10 +45,10 @@ import static java.util.Objects.requireNonNull;
  */
 public final class Traversal<T> {
 
-    private final Function<? super T, ? extends Iterable<? extends T>> successors;
+    private final Function<? super T, ? extends @Nullable Iterable<? extends T>> successors;
     private final boolean tree;
 
-    private Traversal(Function<? super T, ? extends Iterable<? extends T>> successors, boolean tree) {
+    private Traversal(Function<? super T, ? extends @Nullable Iterable<? extends T>> successors, boolean tree) {
         this.successors = requireNonNull(successors);
         this.tree = tree;
     }
@@ -58,7 +60,7 @@ public final class Traversal<T> {
      * @param <T>        the type of the nodes
      * @return the traversal
      */
-    public static <T> Traversal<T> of(Function<? super T, ? extends Iterable<? extends T>> successors) {
+    public static <T> Traversal<T> of(Function<? super T, ? extends @Nullable Iterable<? extends T>> successors) {
         return new Traversal<>(successors, false);
     }
 
@@ -71,7 +73,7 @@ public final class Traversal<T> {
      * @param <T>        the type of the nodes
      * @return the traversal
      */
-    public static <T> Traversal<T> ofTree(Function<? super T, ? extends Iterable<? extends T>> successors) {
+    public static <T> Traversal<T> ofTree(Function<? super T, ? extends @Nullable Iterable<? extends T>> successors) {
         return new Traversal<>(successors, true);
     }
 
@@ -137,11 +139,11 @@ public final class Traversal<T> {
 
     /** an iterator which computes its next element on demand; {@code null} marks the end */
     private abstract class Lazy implements Iterator<T> {
-        private final Set<T> visited = tree ? null : new HashSet<>();
-        private T next;
+        private final @Nullable Set<T> visited = tree ? null : new HashSet<>();
+        private @Nullable T next;
         private boolean computed;
 
-        abstract T computeNext();
+        abstract @Nullable T computeNext();
 
         /** whether the node is to be visited, i.e. not visited before */
         boolean firstVisit(T node) {
@@ -150,7 +152,7 @@ public final class Traversal<T> {
         }
 
         /** the next node of the iterator to be visited, or {@code null} */
-        T nextToVisit(Iterator<? extends T> nodes) {
+        @Nullable T nextToVisit(Iterator<? extends T> nodes) {
             while (nodes.hasNext()) {
                 T n = nodes.next();
                 if (firstVisit(n)) return n;
@@ -171,21 +173,21 @@ public final class Traversal<T> {
         public T next() {
             if (!hasNext()) throw new NoSuchElementException();
             computed = false;
-            return next;
+            return requireNonNull(next);
         }
     }
 
     /** a queue of sibling iterators; a node's successors are fetched when moving on from it */
     private final class BreadthFirst extends Lazy {
         private final Deque<Iterator<? extends T>> queue = new ArrayDeque<>();
-        private T toExpand;
+        private @Nullable T toExpand;
 
         BreadthFirst(Iterable<? extends T> starts) {
             queue.add(starts.iterator());
         }
 
         @Override
-        T computeNext() {
+        @Nullable T computeNext() {
             if (toExpand != null) {
                 queue.add(successorsOf(toExpand));
                 toExpand = null;
@@ -202,14 +204,14 @@ public final class Traversal<T> {
     /** a stack of sibling iterators; a node's successors are fetched when moving on from it */
     private final class PreOrder extends Lazy {
         private final Deque<Iterator<? extends T>> stack = new ArrayDeque<>();
-        private T toExpand;
+        private @Nullable T toExpand;
 
         PreOrder(Iterable<? extends T> starts) {
             stack.push(starts.iterator());
         }
 
         @Override
-        T computeNext() {
+        @Nullable T computeNext() {
             if (toExpand != null) {
                 stack.push(successorsOf(toExpand));
                 toExpand = null;
@@ -235,7 +237,7 @@ public final class Traversal<T> {
         }
 
         @Override
-        T computeNext() {
+        @Nullable T computeNext() {
             while (true) {
                 if (stack.isEmpty()) {
                     T start = nextToVisit(starts);
