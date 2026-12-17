@@ -168,6 +168,26 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
         return nodesWithout(outgoing);
     }
 
+    public Optional<T> source() {
+        return onlyNodeWithout(incoming);
+    }
+
+    public Optional<T> sink() {
+        return onlyNodeWithout(outgoing);
+    }
+
+    /** stops at the second match */
+    private Optional<T> onlyNodeWithout(Map<T, Set<Edge<T, L>>> adjacency) {
+        @Nullable T found = null;
+        for (var entry : adjacency.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                if (found != null) return Optional.empty();
+                found = entry.getKey();
+            }
+        }
+        return Optional.ofNullable(found);
+    }
+
     private Set<T> nodesWithout(Map<T, Set<Edge<T, L>>> adjacency) {
         var tmp = new LinkedHashSet<T>();
         adjacency.forEach((n, es) -> {

@@ -52,7 +52,7 @@ import static java.util.Objects.requireNonNull;
  * </p>
  * {@snippet :
  * MutableGraph<JsonNode<JsonValue>, Step> g = JsonTree.of(json, elements, members);
- * JsonNode<JsonValue> root = g.sources().iterator().next();           // the only source
+ * JsonNode<JsonValue> root = g.source().orElseThrow();                // the only source
  * g.predecessorsOf(node);                                              // the parent, and the step from it
  * g.shortestPath(root, node).orElseThrow().labels();                   // the steps from the root
  * g.sinks().stream().filter(n -> n instanceof JsonNode.Leaf<JsonValue>); // the leaves

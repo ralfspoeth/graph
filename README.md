@@ -92,7 +92,8 @@ roads.shortestPath("A", "C");                                    // fewest edges
 
 ## Algorithms
 
-Besides successors, predecessors, sources and sinks, a graph offers:
+Besides successors, predecessors, sources and sinks (and `source()` and `sink()`, the only
+one if there is exactly one), a graph offers:
 
 * reachability (`reachableFrom`, `reaching`), induced subgraphs, and connected components;
 * cycle detection and topological order;
@@ -147,7 +148,7 @@ var fromJackson = JsonTree.of(jacksonRoot,
 The graph itself answers the usual questions about a document:
 
 ```java
-var root = g.sources().iterator().next();             // the only source
+var root = g.source().orElseThrow();                  // the only source
 g.successorsOf(node);                                 // the members or elements, in document order
 g.predecessorsOf(node);                               // the parent, and the step from it
 g.shortestPath(root, node).orElseThrow().labels();    // the steps from the root: [Member[name=deps], Index[i=1]]

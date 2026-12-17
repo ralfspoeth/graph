@@ -206,6 +206,24 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
     Set<T> sinks();
 
     /**
+     * The only source, if there is exactly one: the root of a tree, for example.
+     * Note that a single source need not reach all nodes: in {@code a -> b} plus a
+     * separate cycle {@code c <-> d}, {@code a} is the only source, yet reaches
+     * neither {@code c} nor {@code d}.
+     *
+     * @return the only node without incoming edges, or empty if there are none or several
+     */
+    Optional<T> source();
+
+    /**
+     * The only sink, if there is exactly one. As with {@link #source()}, a single
+     * sink need not be reachable from all nodes.
+     *
+     * @return the only node without outgoing edges, or empty if there are none or several
+     */
+    Optional<T> sink();
+
+    /**
      * @param node a node of the graph
      * @return all nodes reachable from {@code node}, including {@code node} itself
      */

@@ -38,7 +38,7 @@ class JsonTreeTest {
     // the usual questions, answered by the graph
 
     private static <J> JsonNode<J> root(Graph<JsonNode<J>, Step> g) {
-        return g.sources().iterator().next();
+        return g.source().orElseThrow();
     }
 
     private static <J> Optional<JsonNode<J>> at(Graph<JsonNode<J>, Step> g, Step... steps) {
