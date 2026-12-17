@@ -44,7 +44,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public sealed interface Graph<T, L extends @Nullable Object> permits ImmutableGraph, MutableGraph {
+public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGraph {
 
     /**
      * A labeled edge.

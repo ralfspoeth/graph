@@ -27,7 +27,8 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-abstract sealed class AbstractGraph<T, L extends @Nullable Object> permits ImmutableGraph, MutableGraph {
+abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Graph<T, L>
+        permits ImmutableGraph, MutableGraph {
 
     final boolean directed;
     /** the edges, each undirected edge in one orientation only */
@@ -122,8 +123,6 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> permits Immut
     }
 
     // queries
-
-    public abstract ImmutableGraph<T, L> immutable();
 
     public boolean isDirected() {
         return directed;

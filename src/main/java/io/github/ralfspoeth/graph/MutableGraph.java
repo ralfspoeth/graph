@@ -24,7 +24,7 @@ import static java.util.Objects.requireNonNull;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class MutableGraph<T, L extends @Nullable Object> extends AbstractGraph<T, L> implements Graph<T, L> {
+public final class MutableGraph<T, L extends @Nullable Object> extends AbstractGraph<T, L> {
 
     MutableGraph(boolean directed) {
         super(directed);

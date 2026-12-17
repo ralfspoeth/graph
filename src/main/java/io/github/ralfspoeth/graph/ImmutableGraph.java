@@ -21,7 +21,7 @@ import java.util.Collection;
  * @param <T> the type of the nodes
  * @param <L> the type of the edge labels
  */
-public final class ImmutableGraph<T, L extends @Nullable Object> extends AbstractGraph<T, L> implements Graph<T, L> {
+public final class ImmutableGraph<T, L extends @Nullable Object> extends AbstractGraph<T, L> {
 
     ImmutableGraph(boolean directed) {
         super(directed);
