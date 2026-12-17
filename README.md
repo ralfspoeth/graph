@@ -16,6 +16,7 @@ Directed and undirected graphs with labeled edges, for Java 25.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
 * `Weights<W>`: how weights of any type add up and compare.
+* `JsonTree<J>` (package `json`): a JSON document of any parser as a graph.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once
 and can be traversed both ways. Nodes are compared by `equals`. Two nodes may be connected by
@@ -89,4 +90,24 @@ Traversal.<File>ofTree(f -> f.isDirectory() ? List.of(f.listFiles()) : List.of()
 Traversal.ofTree((JsonValue v) -> v.children().toList()).depthFirstPreOrder(json);
 
 graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependencies first
+```
+
+`JsonTree` turns the document of any JSON parser into a graph, given just how to get an array's
+elements and an object's members. There is one node per position, so equal values at different
+places stay apart, and each node keeps the parser's own node. Edges are labeled with a `Step`:
+`Member(name)` or `Index(i)`.
+
+```java
+JsonTree<JsonValue> tree = JsonTree.of(json,                       // Greyson
+        v -> v instanceof JsonArray a ? a.elements() : null,
+        v -> v instanceof JsonObject o ? o.members().entrySet() : null);
+
+JsonTree<JsonNode> tree = JsonTree.of(jacksonRoot,                 // Jackson
+        n -> n.isArray() ? n : null,
+        n -> n.isObject() ? n.properties() : null);
+
+tree.at(new Step.Member("deps"), new Step.Index(1));               // down
+tree.stepsTo(node);                                                // up: [Member[deps], Index[1]]
+tree.leaves(v -> v.equals(target));                                // by value
+tree.graph().layers();                                             // and everything a Graph offers
 ```
