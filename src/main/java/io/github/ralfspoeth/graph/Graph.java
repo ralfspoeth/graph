@@ -150,10 +150,10 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
     Set<Edge<T, L>> edges();
 
     /**
-     * @param node a node
-     * @return {@code true} if the node is part of the graph
+     * @param node a node, or {@code null}
+     * @return {@code true} if the node is part of the graph; {@code false} for {@code null}
      */
-    boolean contains(T node);
+    boolean contains(@Nullable T node);
 
     /**
      * @param from  the start node

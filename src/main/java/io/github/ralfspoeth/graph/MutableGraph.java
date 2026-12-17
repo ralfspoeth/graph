@@ -54,7 +54,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
     /**
      * Removes a node and all its incident edges, if contained.
      *
-     * @param node the node
+     * @param node the node; nothing happens if {@code null}
      * @return this graph
      */
     public MutableGraph<T, L> remove(@Nullable T node) {
@@ -314,12 +314,12 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      * Removes all edges from {@code from} to {@code to}, whatever their label;
      * in an undirected graph, all edges between the two nodes.
      *
-     * @param from the start node
-     * @param to   the end node
+     * @param from the start node; nothing happens if {@code null}
+     * @param to   the end node; nothing happens if {@code null}
      * @return this graph
      */
-    public MutableGraph<T, L> unlink(@Nullable T from, T to) {
-        var out = from == null ? null : outgoing.get(from);
+    public MutableGraph<T, L> unlink(@Nullable T from, @Nullable T to) {
+        var out = from == null || to == null ? null : outgoing.get(from);
         if (out != null) {
             for (var e : List.copyOf(out)) {
                 if (e.to().equals(to)) removeEdge(e);

@@ -179,4 +179,14 @@ class GraphTest {
         g.add("z");
         assertFalse(nodes.contains("z"));
     }
+
+    @Test
+    void nullMeansNotThere() {
+        var g = Graph.<String, Integer>directed().link("a", "b", 1);
+        assertFalse(g.contains(null));
+        assertFalse(g.immutable().contains(null));
+        g.remove(null).unlink(null, "b").unlink("a", null).unlink(null, null);
+        assertEquals(1, g.edgeCount());
+        assertEquals(2, g.size());
+    }
 }
