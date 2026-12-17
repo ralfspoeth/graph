@@ -185,7 +185,8 @@ class GraphTest {
         var g = Graph.<String, Integer>directed().link("a", "b", 1);
         assertFalse(g.contains(null));
         assertFalse(g.immutable().contains(null));
-        g.remove(null).unlink(null, "b").unlink("a", null).unlink(null, null);
+        g.remove(null).unlink(null, "b").unlink("a", null).unlink(null, null)
+                .unlink(null, "b", 1).unlink("a", null, 1).unlink(null, null, 1);
         assertEquals(1, g.edgeCount());
         assertEquals(2, g.size());
     }

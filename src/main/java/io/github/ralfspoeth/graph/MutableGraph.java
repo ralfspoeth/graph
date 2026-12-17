@@ -300,13 +300,15 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      * Removes the edge with the given label between the two nodes, if contained;
      * in an undirected graph, in either orientation.
      *
-     * @param from  the start node
-     * @param to    the end node
+     * @param from  the start node; nothing happens if {@code null}
+     * @param to    the end node; nothing happens if {@code null}
      * @param label the label
      * @return this graph
      */
-    public MutableGraph<T, L> unlink(T from, T to, L label) {
-        if (contains(from) && contains(to)) removeEdge(new Edge<>(from, to, label));
+    public MutableGraph<T, L> unlink(@Nullable T from, @Nullable T to, L label) {
+        if (from != null && to != null && contains(from) && contains(to)) {
+            removeEdge(new Edge<>(from, to, label));
+        }
         return this;
     }
 
