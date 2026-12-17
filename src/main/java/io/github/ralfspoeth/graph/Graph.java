@@ -233,6 +233,20 @@ public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
     }
 
     /**
+     * The transpose of this graph: the same nodes, with every edge reversed and
+     * its label kept. Sources become sinks and vice versa, and a node reachable
+     * from another one in this graph reaches it in the transpose.
+     * An undirected graph is its own transpose.
+     * {@snippet :
+     * var deps = Graph.<String, Void>directed().link("app", "lib").link("lib", "core");
+     * deps.transpose().reachableFrom("core");  // [core, lib, app]: everything that depends on core
+     * }
+     *
+     * @return the transpose, as an immutable snapshot
+     */
+    ImmutableGraph<T, L> transpose();
+
+    /**
      * The subgraph induced by the given nodes, i.e. containing these nodes
      * and all edges between them. It is directed if and only if this graph is.
      *

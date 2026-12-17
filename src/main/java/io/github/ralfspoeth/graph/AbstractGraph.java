@@ -122,6 +122,8 @@ abstract sealed class AbstractGraph<T, L> permits ImmutableGraph, MutableGraph {
 
     // queries
 
+    public abstract ImmutableGraph<T, L> immutable();
+
     public boolean isDirected() {
         return directed;
     }
@@ -206,6 +208,13 @@ abstract sealed class AbstractGraph<T, L> permits ImmutableGraph, MutableGraph {
             if (keep.contains(e.from()) && keep.contains(e.to())) sub.add(e);
         }
         return ImmutableGraph.of(directed, keep, sub);
+    }
+
+    public ImmutableGraph<T, L> transpose() {
+        if (!directed) {
+            return immutable();
+        }
+        return ImmutableGraph.of(true, outgoing.keySet(), edges.stream().map(Edge::reversed).toList());
     }
 
     public List<ImmutableGraph<T, L>> subgraphs() {

@@ -60,6 +60,9 @@ Graph.<String, Integer>directed()                                 // or plain no
         .addAll(List.of("a", "b"), List.of(new Graph.Edge<>("a", "b", 1)));
 ```
 
+`transpose()` reverses every edge and keeps its label, so sources become sinks, and
+`deps.transpose().reachableFrom("core")` finds everything that depends on `core`.
+
 `layers()` splits a directed acyclic graph into rounds: first the sources, then the nodes whose
 predecessors all lie in earlier rounds, and so on. It gives the same result as repeatedly removing
 all sources, without destroying the graph. Nodes in the same layer don't depend on each other:
