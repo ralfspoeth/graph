@@ -76,7 +76,7 @@ class UnfoldTest {
     void nullLabelsWhereTheLabelTypeAdmitsThem() {
         var g = Graph.<String, Void>directed()
                 .unfold(List.of("a"), s -> s.equals("a")
-                        ? List.of(new AbstractMap.SimpleImmutableEntry<Void, String>(null, "b"))
+                        ? List.of(new AbstractMap.SimpleImmutableEntry<>(null, "b"))
                         : null);
         assertTrue(g.containsEdge("a", "b", null));
     }
@@ -85,7 +85,7 @@ class UnfoldTest {
     void nullSuccessorIsRejected() {
         var g = Graph.<String, Integer>directed();
         assertThrows(NullPointerException.class, () -> g.unfold(List.of("a"),
-                s -> List.of(new AbstractMap.SimpleImmutableEntry<Integer, String>(1, null))));
+                s -> List.of(new AbstractMap.SimpleImmutableEntry<>(1, null))));
     }
 
     @Test

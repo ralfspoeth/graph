@@ -57,7 +57,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      * @param node the node
      * @return this graph
      */
-    public MutableGraph<T, L> remove(T node) {
+    public MutableGraph<T, L> remove(@Nullable T node) {
         if (node != null) removeNode(node);
         return this;
     }
@@ -141,7 +141,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      */
     public MutableGraph<T, L> addAll(Collection<? extends T> nodes,
                                      Function<? super T, ? extends @Nullable Collection<? extends T>> successors) {
-        return addAll(nodes, successors, (from, to) -> noLabel());
+        return addAll(nodes, successors, (_, _) -> noLabel());
     }
 
     /**
@@ -196,7 +196,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      */
     public MutableGraph<T, L> discover(Collection<? extends T> roots,
                                        Function<? super T, ? extends @Nullable Collection<? extends T>> successors) {
-        return discover(roots, successors, (from, to) -> noLabel());
+        return discover(roots, successors, (_, _) -> noLabel());
     }
 
     /**
@@ -276,7 +276,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
                         () -> "null successor of " + from);
                 if (seen.add(to)) queue.add(to);
                 addNode(to);
-                addEdge(new Edge<T, L>(from, to, e.getKey()));
+                addEdge(new Edge<>(from, to, e.getKey()));
             }
         }
         return this;
@@ -292,8 +292,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      * The label of an unlabeled edge: {@code null}, meant for label types which
      * admit it, such as {@code @Nullable Void}.
      */
-    @SuppressWarnings("nullness")
-    private static <L extends @Nullable Object> L noLabel() {
+    private static <L> @Nullable L noLabel() {
         return null;
     }
 
@@ -319,7 +318,7 @@ public final class MutableGraph<T, L extends @Nullable Object> extends AbstractG
      * @param to   the end node
      * @return this graph
      */
-    public MutableGraph<T, L> unlink(T from, T to) {
+    public MutableGraph<T, L> unlink(@Nullable T from, T to) {
         var out = from == null ? null : outgoing.get(from);
         if (out != null) {
             for (var e : List.copyOf(out)) {

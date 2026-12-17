@@ -31,8 +31,8 @@ class JsonTreeTest {
 
     private static MutableGraph<JsonNode<JsonValue>, Step> graph(JsonValue json) {
         return JsonTree.of(json,
-                v -> v instanceof JsonArray a ? a.elements() : null,
-                v -> v instanceof JsonObject o ? o.members().entrySet() : null);
+                v -> v instanceof JsonArray(List<JsonValue> elements) ? elements : null,
+                v -> v instanceof JsonObject(Map<String, JsonValue> members) ? members.entrySet() : null);
     }
 
     // the usual questions, answered by the graph
@@ -177,7 +177,7 @@ class JsonTreeTest {
         var g = JsonTree.of(doc,
                 o -> o instanceof List<?> l ? l : null,
                 o -> o instanceof Map<?, ?> m
-                        ? m.entrySet().stream().map(e -> Map.entry(e.getKey().toString(), (Object) e.getValue())).toList()
+                        ? m.entrySet().stream().map(e -> Map.entry(e.getKey().toString(), e.getValue())).toList()
                         : null);
         assertEquals(6, g.size());
         assertEquals(2, leafValues(g).stream().filter("a"::equals).count());
@@ -188,7 +188,7 @@ class JsonTreeTest {
     void deepNestingDoesNotOverflow() {
         // an array nested 100 000 levels deep, given as numbers: n's only element is n + 1
         int depth = 100_000;
-        var g = JsonTree.<Integer>of(0, n -> n < depth ? List.of(n + 1) : null, n -> null);
+        var g = JsonTree.of(0, n -> n < depth ? List.of(n + 1) : null, _ -> null);
         assertEquals(depth + 1, g.size());
         var deepest = g.sinks().iterator().next();
         assertEquals(depth, deepest.value());
@@ -201,9 +201,9 @@ class JsonTreeTest {
         JsonTree.of(PROJECT,
                 v -> {
                     calls.add(v);
-                    return v instanceof JsonArray a ? a.elements() : null;
+                    return v instanceof JsonArray(List<JsonValue> elements) ? elements : null;
                 },
-                v -> v instanceof JsonObject o ? o.members().entrySet() : null);
+                v -> v instanceof JsonObject(Map<String, JsonValue> members) ? members.entrySet() : null);
         assertEquals(10, calls.size());
     }
 }

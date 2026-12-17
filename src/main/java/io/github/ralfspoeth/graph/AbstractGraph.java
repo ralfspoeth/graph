@@ -1,6 +1,5 @@
 package io.github.ralfspoeth.graph;
 
-import io.github.ralfspoeth.graph.Graph.Edge;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -136,7 +135,7 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
         return Collections.unmodifiableSet(new LinkedHashSet<>(edges));
     }
 
-    public boolean contains(T node) {
+    public boolean contains(@Nullable T node) {
         return node != null && outgoing.containsKey(node);
     }
 
@@ -178,7 +177,7 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
 
     /** stops at the second match */
     private Optional<T> onlyNodeWithout(Map<T, Set<Edge<T, L>>> adjacency) {
-        @Nullable T found = null;
+        T found = null;
         for (var entry : adjacency.entrySet()) {
             if (entry.getValue().isEmpty()) {
                 if (found != null) return Optional.empty();

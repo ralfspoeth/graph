@@ -62,7 +62,7 @@ class GraphTest {
     void nullLabels() {
         var g = Graph.<String, Void>directed().link("a", "b");
         assertTrue(g.containsEdge("a", "b", null));
-        assertEquals(List.of(Arrays.asList((Void) null)), g.paths("a", "b").stream().map(Path::labels).toList());
+        assertEquals(List.of(Collections.singletonList((Void) null)), g.paths("a", "b").stream().map(Path::labels).toList());
     }
 
     @Test
