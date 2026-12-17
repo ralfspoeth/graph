@@ -13,6 +13,8 @@ Directed and undirected graphs with labeled edges, for Java 25.
 * `graph.mutable()` and `graph.immutable()` convert between the two;
   each returns `this` when the graph already has that kind.
 * `Path<T, L>`: an immutable path through a graph.
+* `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
+  successor function, with no graph built first.
 * `Weights<W>`: how weights of any type add up and compare.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once
@@ -68,4 +70,20 @@ Graph.<String, Void>directed().discover(List.of("app"), deps::get).layers(); // 
 for (var layer : graph.layers()) {
     layer.parallelStream().forEach(this::build);
 }
+```
+
+`Traversal` walks any structure given by a successor function, lazily: the stream computes nodes
+on demand, so a search can stop early, and the structure may even be infinite.
+`Traversal.of` visits each node once; `Traversal.ofTree` keeps no record of visited nodes and so
+visits equal nodes on different routes separately:
+
+```java
+Traversal.<File>ofTree(f -> f.isDirectory() ? List.of(f.listFiles()) : List.of())
+        .breadthFirst(new File("."))
+        .filter(f -> f.getName().equals("pom.xml"))
+        .findFirst();
+
+Traversal.ofTree((JsonValue v) -> v.children().toList()).depthFirstPreOrder(json);
+
+graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependencies first
 ```

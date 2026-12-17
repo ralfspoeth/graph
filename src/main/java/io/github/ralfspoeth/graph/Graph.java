@@ -216,6 +216,23 @@ public sealed interface Graph<T, L> permits ImmutableGraph, MutableGraph {
     Set<T> reaching(T node);
 
     /**
+     * Lazy traversals of this graph along its edges; in an undirected graph,
+     * along its edges in both directions. Each node is visited once.
+     * {@snippet :
+     * graph.traversal().depthFirstPostOrder(start).forEach(this::build);  // dependencies first
+     * }
+     * The graph should not change while a traversal is under way; a start node
+     * which is not part of the graph raises an {@link IllegalArgumentException}
+     * when the traversal reaches it.
+     *
+     * @return the traversal
+     * @see Traversal
+     */
+    default Traversal<T> traversal() {
+        return Traversal.of(n -> successorsOf(n).stream().map(Edge::to).toList());
+    }
+
+    /**
      * The subgraph induced by the given nodes, i.e. containing these nodes
      * and all edges between them. It is directed if and only if this graph is.
      *

@@ -1,5 +1,6 @@
 package io.github.ralfspoeth.graph.json;
 
+import io.github.ralfspoeth.graph.Traversal;
 import io.github.ralfspoeth.graph.json.JsonDocument.JsonNode;
 import io.github.ralfspoeth.graph.json.JsonDocument.L.Index;
 import io.github.ralfspoeth.graph.json.JsonDocument.L.Member;
@@ -88,5 +89,14 @@ class JsonDocumentTest {
         var b = JsonDocument.of(PROJECT);
         assertNotEquals(a.graph(), b.graph());
         assertEquals(a.toJson(), b.toJson());
+    }
+
+    @Test
+    void traverseWithoutBuildingAGraph() {
+        // JsonValues compare by value, so only a tree traversal visits both 1s
+        var tree = Traversal.ofTree((JsonValue v) -> v.children().toList());
+        assertEquals(10, tree.depthFirstPreOrder(PROJECT).count());
+        assertEquals(2, tree.breadthFirst(PROJECT).filter(Basic.of(1)::equals).count());
+        assertEquals(9, Traversal.of((JsonValue v) -> v.children().toList()).breadthFirst(PROJECT).count());
     }
 }
