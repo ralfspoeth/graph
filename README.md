@@ -105,13 +105,17 @@ roads.shortestPath("A", "C");                                    // fewest edges
 ## Algorithms
 
 Besides successors, predecessors, sources and sinks (and `source()` and `sink()`, the only
-one if there is exactly one), a graph offers:
+one if there is exactly one), and the edges between two nodes whatever their label
+(`edgesBetween`, `isLinked`), a graph offers:
 
 * reachability (`reachableFrom`, `reaching`), induced subgraphs, and connected components;
 * cycle detection and topological order;
 * all simple paths between two nodes, and the shortest path by edge count or by weight;
 * `transpose()`, which reverses every edge and keeps its label: sources become sinks, and
   `deps.transpose().reachableFrom("core")` finds everything that depends on `core`;
+* `transitiveClosure()`, an unlabeled edge for every pair of nodes connected by a route:
+  `deps.transitiveClosure().isLinked("app", "core")` tells whether `app` depends on `core`,
+  directly or not. A node gets an edge to itself only if it lies on a cycle;
 * `layers()`, which splits a directed acyclic graph into rounds: first the sources, then the
   nodes whose predecessors all lie in earlier rounds, and so on. Nodes in the same layer don't
   depend on each other:

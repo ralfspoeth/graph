@@ -151,6 +151,25 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
         return edges.size();
     }
 
+    public Set<Edge<T, L>> edgesBetween(T from, T to) {
+        var out = outgoing.get(from);
+        if (out == null || !outgoing.containsKey(to)) return Set.of();
+        var result = new LinkedHashSet<Edge<T, L>>();
+        for (var e : out) {
+            if (e.to().equals(to)) result.add(e);
+        }
+        return Collections.unmodifiableSet(result);
+    }
+
+    public boolean isLinked(T from, T to) {
+        var out = outgoing.get(from);
+        if (out == null) return false;
+        for (var e : out) {
+            if (e.to().equals(to)) return true;
+        }
+        return false;
+    }
+
     public Set<Edge<T, L>> successorsOf(T from) {
         return Collections.unmodifiableSet(new LinkedHashSet<>(outgoing.get(requireNode(from))));
     }
@@ -234,6 +253,20 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
             return immutable();
         }
         return ImmutableGraph.of(true, outgoing.keySet(), edges.stream().map(Edge::reversed).toList());
+    }
+
+    public ImmutableGraph<T, @Nullable Void> transitiveClosure() {
+        var walk = Traversal.<T>of(this::successorNodes);
+        var closure = new ArrayList<Edge<T, @Nullable Void>>();
+        for (T from : outgoing.keySet()) {
+            // starting from the successors: from itself is reached only via a cycle
+            walk.breadthFirst(successorNodes(from)).forEach(to -> closure.add(new Edge<>(from, to, null)));
+        }
+        return ImmutableGraph.of(directed, outgoing.keySet(), closure);
+    }
+
+    private List<T> successorNodes(T node) {
+        return outgoing.get(node).stream().map(Edge::to).toList();
     }
 
     public List<ImmutableGraph<T, L>> subgraphs() {

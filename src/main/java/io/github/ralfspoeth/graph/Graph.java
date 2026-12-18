@@ -165,6 +165,32 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
     boolean containsEdge(T from, T to, L label);
 
     /**
+     * The edges from one node to another, whatever their label; in an undirected
+     * graph, the edges between the two nodes, each oriented from {@code from}
+     * to {@code to}.
+     * {@snippet :
+     * var g = Graph.<String, Integer>directed().link("a", "b", 1).link("a", "b", 2).link("b", "a", 3);
+     * g.edgesBetween("a", "b");  // [Edge[from=a, to=b, label=1], Edge[from=a, to=b, label=2]]
+     * }
+     *
+     * @param from the start node
+     * @param to   the end node
+     * @return the edges, in the order they were added; empty if there are none
+     * or if either node is not part of the graph
+     */
+    Set<Edge<T, L>> edgesBetween(T from, T to);
+
+    /**
+     * Whether there is an edge from one node to another, whatever its label;
+     * in an undirected graph, whether there is an edge between the two nodes.
+     *
+     * @param from the start node
+     * @param to   the end node
+     * @return {@code true} if {@link #edgesBetween(Object, Object)} is not empty
+     */
+    boolean isLinked(T from, T to);
+
+    /**
      * @return the number of nodes
      */
     int size();
@@ -265,6 +291,23 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
      * @return the transpose, as an immutable snapshot
      */
     ImmutableGraph<T, L> transpose();
+
+    /**
+     * The transitive closure of this graph: the same nodes, with an unlabeled
+     * edge from {@code u} to {@code v} if and only if a sequence of one or more
+     * edges leads from {@code u} to {@code v}. Thus a node has an edge to itself
+     * if and only if it lies on a cycle; in an undirected graph, where every edge
+     * can be walked there and back, that is any node with an edge. Each connected
+     * component of an undirected graph becomes a complete graph.
+     * {@snippet :
+     * var deps = Graph.<String, Void>directed().link("app", "lib").link("lib", "core");
+     * deps.transitiveClosure().isLinked("app", "core");  // true: app depends on core indirectly
+     * }
+     *
+     * @return the transitive closure, as an immutable snapshot; directed if
+     * and only if this graph is
+     */
+    ImmutableGraph<T, @Nullable Void> transitiveClosure();
 
     /**
      * The subgraph induced by the given nodes, i.e. containing these nodes
