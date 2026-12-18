@@ -9,7 +9,7 @@
     </parent>
 
     <artifactId>graph</artifactId>
-    <version>0.1</version>
+    <version>0.2-SNAPSHOT</version>
     <packaging>jar</packaging>
     <url>https://github.com/ralfspoeth/graph</url>
     <properties>
@@ -25,7 +25,7 @@
     <scm>
         <url>scm:git:https://github.com/ralfspoeth/graph</url>
         <developerConnection>scm:git:https://github.com/ralfspoeth/graph.git</developerConnection>
-        <tag>graph-0.1</tag>
+        <tag>HEAD</tag>
     </scm>
     <licenses>
         <license>
