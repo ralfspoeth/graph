@@ -72,10 +72,11 @@ public final class PathPattern<L extends @Nullable Object> {
 
     private final String pattern;
     private final Ast<L> ast;
-    private final List<List<Integer>> epsilon;
-    private final List<List<Move<L>>> moves;
-    private final int start;
-    private final int accept;
+    // the automaton, read by Matcher
+    final List<List<Integer>> epsilon;
+    final List<List<Move<L>>> moves;
+    final int start;
+    final int accept;
 
     private PathPattern(String pattern, Ast<L> ast) {
         this.pattern = pattern;
@@ -161,47 +162,30 @@ public final class PathPattern<L extends @Nullable Object> {
      * @param <T>    the type of the nodes
      * @return the end nodes, nearer ones first
      * @throws IllegalArgumentException if a start node is not part of the graph
+     * @see #matcher(Graph)
      */
     public <T> Set<T> find(Graph<T, ? extends L> graph, Iterable<? extends T> starts) {
-        requireNonNull(graph);
-        record Visit<T>(T node, int state) {}
-        var result = new LinkedHashSet<T>();
-        var seen = new HashSet<Visit<T>>();
-        var queue = new ArrayDeque<Visit<T>>();
-        for (T s : starts) {
-            if (!graph.contains(requireNonNull(s, "start"))) {
-                throw new IllegalArgumentException("not a node of this graph: " + s);
-            }
-            var v = new Visit<T>(s, start);
-            if (seen.add(v)) queue.add(v);
-        }
-        while (!queue.isEmpty()) {
-            var v = queue.poll();
-            if (v.state() == accept) result.add(v.node());
-            for (int target : epsilon.get(v.state())) {
-                var w = new Visit<>(v.node(), target);
-                if (seen.add(w)) queue.add(w);
-            }
-            for (var move : moves.get(v.state())) {
-                if (move.direction() != Direction.BACKWARD) {
-                    for (var e : graph.successorsOf(v.node())) {
-                        if (move.label().test(e.label())) {
-                            var w = new Visit<>(e.to(), move.target());
-                            if (seen.add(w)) queue.add(w);
-                        }
-                    }
-                }
-                if (move.direction() != Direction.FORWARD) {
-                    for (var e : graph.predecessorsOf(v.node())) {
-                        if (move.label().test(e.label())) {
-                            var w = new Visit<>(e.from(), move.target());
-                            if (seen.add(w)) queue.add(w);
-                        }
-                    }
-                }
-            }
-        }
-        return Collections.unmodifiableSet(result);
+        return matcher(graph).nodes(starts);
+    }
+
+    /**
+     * A matcher of this pattern on the given graph, which finds not only the nodes
+     * at which matching routes end, but also their edges and paths.
+     * {@snippet :
+     * var m = PathPattern.compile("-[manages]->+ -[mentors]->").matcher(org);
+     * m.nodes("ann");     // where matching routes end, as find does
+     * m.edges("ann");     // the edges on matching routes
+     * m.subgraph("ann");  // both, as a graph
+     * m.paths("ann");     // one shortest matching path per end node
+     * }
+     *
+     * @param graph the graph
+     * @param <T>   the type of the nodes
+     * @param <M>   the type of the graph's labels, which this pattern understands
+     * @return the matcher
+     */
+    public <T, M extends L> Matcher<T, M> matcher(Graph<T, M> graph) {
+        return new Matcher<>(this, graph);
     }
 
     /**
@@ -470,10 +454,10 @@ public final class PathPattern<L extends @Nullable Object> {
 
     // the automaton
 
-    private enum Direction {FORWARD, BACKWARD, EITHER}
+    enum Direction {FORWARD, BACKWARD, EITHER}
 
     /** a step along an edge whose label satisfies the predicate, to the target state */
-    private record Move<L extends @Nullable Object>(Direction direction, Predicate<? super L> label, int target) {}
+    record Move<L extends @Nullable Object>(Direction direction, Predicate<? super L> label, int target) {}
 
     /** the parsed pattern */
     private sealed interface Ast<L extends @Nullable Object> {

@@ -49,7 +49,8 @@ for the nullness annotations, which is not needed at run time.
 In the package `io.github.ralfspoeth.graph.query`:
 
 * `PathPattern<L>` and `LabelSyntax<L>`: compiled patterns of routes through a graph, such as
-  `-[manages]->+`, and how the labels in them are written. The query package uses the graphs;
+  `-[manages]->+`, and how the labels in them are written; `Matcher<T, L>`, a pattern applied to
+  a graph, for the nodes, edges and paths of the matches. The query package uses the graphs;
   the graphs know nothing of it.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once and
@@ -219,6 +220,18 @@ PathPattern.compile("-[?]->+", byRoad, leg -> leg.km() < 40).find(legs, "A");  /
 
 A syntax which fails on a label's text, e.g. by a parse error, makes `compile` fail with a
 `PatternSyntaxException` pointing at the label.
+
+`find` answers where matching routes end. A `Matcher`, a pattern applied to one graph, also tells
+which edges and paths make up the matches; edges which lead to no match don't count:
+
+```java
+var m = PathPattern.compile("-[manages]->+ -[mentors]->").matcher(org);
+m.nodes("ann");          // [dev]: where matching routes end, as find does
+m.edges("ann");          // [ann -> bob, bob -> cid, cid -> dev]: the edges on matching routes
+m.subgraph("ann");       // both, as an ImmutableGraph
+m.paths("ann");          // [ann -> bob -> cid -> dev]: one shortest matching path per end node
+m.matches(path);         // whether a given path matches the whole pattern
+```
 
 Patterns can also be built without text, from predicates on labels. Each method appends to the
 pattern, a repetition applies to what was appended last, `or()` starts another alternative, and

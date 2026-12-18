@@ -17,6 +17,8 @@ changes are listed here under *Changed* or *Removed*.
 
 ### Added
 
+- `Matcher<T, L>`, from `PathPattern.matcher(graph)`: the nodes, edges, subgraph and shortest
+  paths of the routes matching a pattern, and whether a given path matches it.
 - `PathPattern.compile(String pattern)`, which compares the labels in the pattern with the edge
   labels' `toString()`, like `Graph.find` did.
 
