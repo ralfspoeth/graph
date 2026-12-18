@@ -279,45 +279,6 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
     }
 
     /**
-     * Finds the nodes at which a route matching a {@link PathPattern} ends,
-     * starting from the given node; the labels in the pattern are compared with
-     * {@link String#valueOf(Object)} of the edge labels, see {@link LabelSyntax#names},
-     * which suits labels such as strings and enums. For other labels, or to reuse
-     * a pattern, compile one with {@link PathPattern#compile}.
-     * {@snippet :
-     * var org = Graph.<String, String>directed()
-     *         .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
-     * org.find("ann", "-[manages]->+");               // [bob, cid]: everyone ann manages, directly or not
-     * org.find("dev", "<-[mentors]- <-[manages]-*");  // [cid, bob, ann]: dev's mentor and their managers
-     * }
-     *
-     * @param start   the start node
-     * @param pattern the pattern
-     * @return the end nodes, nearer ones first
-     * @throws java.util.regex.PatternSyntaxException if the pattern is malformed
-     * @throws IllegalArgumentException if the start node is not part of the graph,
-     *                                  or the pattern has placeholders
-     */
-    default Set<T> find(T start, String pattern) {
-        return PathPattern.compile(pattern, LabelSyntax.<L>names(String::valueOf)).find(this, start);
-    }
-
-    /**
-     * Finds the nodes at which a route matching a {@link PathPattern} ends,
-     * starting from any of the given nodes; see {@link #find(Object, String)}.
-     *
-     * @param starts  the start nodes
-     * @param pattern the pattern
-     * @return the end nodes, nearer ones first
-     * @throws java.util.regex.PatternSyntaxException if the pattern is malformed
-     * @throws IllegalArgumentException if a start node is not part of the graph,
-     *                                  or the pattern has placeholders
-     */
-    default Set<T> find(Iterable<? extends T> starts, String pattern) {
-        return PathPattern.compile(pattern, LabelSyntax.<L>names(String::valueOf)).find(this, starts);
-    }
-
-    /**
      * The transpose of this graph: the same nodes, with every edge reversed and
      * its label kept. Sources become sinks and vice versa, and a node reachable
      * from another one in this graph reaches it in the transpose.

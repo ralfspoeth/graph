@@ -1,6 +1,6 @@
-package io.github.ralfspoeth.graph;
+package io.github.ralfspoeth.graph.query;
 
-import io.github.ralfspoeth.graph.Graph.Edge;
+import io.github.ralfspoeth.graph.Graph;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -86,6 +86,27 @@ public final class PathPattern<L extends @Nullable Object> {
         b.build(ast, start, accept);
         this.epsilon = b.epsilon.stream().map(List::copyOf).toList();
         this.moves = b.moves.stream().map(List::copyOf).toList();
+    }
+
+    /**
+     * Compiles a pattern whose labels are written as the edge labels' {@code toString()},
+     * see {@link LabelSyntax#names}; this suits labels such as strings and enums.
+     * The pattern understands any label type, so it applies to any graph.
+     * {@snippet :
+     * var org = Graph.<String, String>directed()
+     *         .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
+     * PathPattern.compile("-[manages]->+").find(org, "ann");               // [bob, cid]
+     * PathPattern.compile("<-[mentors]- <-[manages]-*").find(org, "dev");  // [cid, bob, ann]
+     * }
+     *
+     * @param pattern the pattern, see the syntax above
+     * @param <L>     the type of the edge labels
+     * @return the compiled pattern
+     * @throws PatternSyntaxException   if the pattern is malformed
+     * @throws IllegalArgumentException if the pattern has {@code ?} placeholders
+     */
+    public static <L extends @Nullable Object> PathPattern<L> compile(String pattern) {
+        return compile(pattern, LabelSyntax.names(String::valueOf));
     }
 
     /**

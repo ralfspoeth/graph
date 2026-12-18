@@ -7,6 +7,24 @@ All notable changes to this library are documented in this file. The format foll
 **Until version 1.0, the API may change in any release**, including in incompatible ways. Such
 changes are listed here under *Changed* or *Removed*.
 
+## [Unreleased]
+
+### Changed
+
+- `PathPattern` and `LabelSyntax` moved to the new package `io.github.ralfspoeth.graph.query`.
+  The graphs in `io.github.ralfspoeth.graph` no longer refer to the query language; the
+  dependency runs one way only.
+
+### Added
+
+- `PathPattern.compile(String pattern)`, which compares the labels in the pattern with the edge
+  labels' `toString()`, like `Graph.find` did.
+
+### Removed
+
+- `Graph.find(start, pattern)` and `Graph.find(starts, pattern)`. Use
+  `PathPattern.compile(pattern).find(graph, start)` instead.
+
 ## [0.1] - 2026-12-18
 
 The initial release.
@@ -34,4 +52,5 @@ The initial release.
   text or built with `PathPattern.builder()`; `LabelSyntax<L>` for how labels are written in
   them; and `Graph.find` as a shortcut.
 
+[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.1...HEAD
 [0.1]: https://github.com/ralfspoeth/graph/releases/tag/graph-0.1

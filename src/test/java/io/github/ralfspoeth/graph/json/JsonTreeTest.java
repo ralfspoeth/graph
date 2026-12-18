@@ -2,10 +2,10 @@ package io.github.ralfspoeth.graph.json;
 
 import io.github.ralfspoeth.graph.Graph;
 import io.github.ralfspoeth.graph.Graph.Edge;
-import io.github.ralfspoeth.graph.LabelSyntax;
 import io.github.ralfspoeth.graph.MutableGraph;
-import io.github.ralfspoeth.graph.PathPattern;
 import io.github.ralfspoeth.graph.Traversal;
+import io.github.ralfspoeth.graph.query.LabelSyntax;
+import io.github.ralfspoeth.graph.query.PathPattern;
 import io.github.ralfspoeth.graph.json.Step.Index;
 import io.github.ralfspoeth.graph.json.Step.Member;
 import io.github.ralfspoeth.json.Greyson;

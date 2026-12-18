@@ -14,10 +14,11 @@
  * the edge labels, add up and compare.</li>
  * <li>{@link io.github.ralfspoeth.graph.Traversal} walks any structure given by a successor
  * function, lazily, without building a graph.</li>
- * <li>{@link io.github.ralfspoeth.graph.PathPattern} is a compiled pattern of routes through a
- * graph, a regular expression over edges such as {@code -[manages]->+}; see also
- * {@link io.github.ralfspoeth.graph.Graph#find(Object, String)}.</li>
  * </ul>
+ * <p>
+ * Queries over graphs, path patterns such as {@code -[manages]->+}, are in the package
+ * {@link io.github.ralfspoeth.graph.query}.
+ * </p>
  *
  * <h2>Example: a JSON document as a graph</h2>
  *

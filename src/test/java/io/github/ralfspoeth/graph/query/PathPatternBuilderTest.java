@@ -1,5 +1,6 @@
-package io.github.ralfspoeth.graph;
+package io.github.ralfspoeth.graph.query;
 
+import io.github.ralfspoeth.graph.Graph;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

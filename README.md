@@ -10,9 +10,9 @@ var deps = Graph.<String, String>directed()
         .link("lib", "core", "compile")
         .immutable();
 
-deps.topologicalOrder();                          // [app, lib, junit, core]
-deps.find("app", "-[compile]->+");                // [lib, core]: everything app needs to compile
-deps.transpose().reachableFrom("core");           // [core, lib, app]: everything that depends on core
+deps.topologicalOrder();                                  // [app, lib, junit, core]
+PathPattern.compile("-[compile]->+").find(deps, "app");   // [lib, core]: everything app needs to compile
+deps.transpose().reachableFrom("core");                   // [core, lib, app]: everything that depends on core
 ```
 
 ```xml
@@ -45,8 +45,12 @@ for the nullness annotations, which is not needed at run time.
 * `Weights<W>`: how weights of any type add up and compare.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
+
+In the package `io.github.ralfspoeth.graph.query`:
+
 * `PathPattern<L>` and `LabelSyntax<L>`: compiled patterns of routes through a graph, such as
-  `-[manages]->+`, and how the labels in them are written.
+  `-[manages]->+`, and how the labels in them are written. The query package uses the graphs;
+  the graphs know nothing of it.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once and
 can be traversed both ways. Nodes are compared by `equals`. Two nodes may be connected by several
@@ -172,17 +176,18 @@ graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependenci
 
 ## Path patterns
 
-A path pattern is a regular expression over edges. `find` returns the nodes where a matching route
-ends, nearer ones first. Cycles are fine: the search visits each node at most once per position in
-the pattern.
+A path pattern, in the package `io.github.ralfspoeth.graph.query`, is a regular expression over
+edges. Like a `java.util.regex.Pattern`, it is compiled once and can then be used on any number of
+graphs. `find` returns the nodes where a matching route ends, nearer ones first. Cycles are fine:
+the search visits each node at most once per position in the pattern.
 
 ```java
 var org = Graph.<String, String>directed()
         .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
 
-org.find("ann", "-[manages]->+");                 // [bob, cid]: everyone ann manages, directly or not
-org.find("dev", "<-[mentors]- <-[manages]-*");    // [cid, bob, ann]: dev's mentor and their managers
-org.find(List.of("bob", "cid"), "-[]->");         // [cid, dev]: one step along any edge
+PathPattern.compile("-[manages]->+").find(org, "ann");               // [bob, cid]: everyone ann manages
+PathPattern.compile("<-[mentors]- <-[manages]-*").find(org, "dev");  // [cid, bob, ann]: dev's mentor and their managers
+PathPattern.compile("-[]->").find(org, List.of("bob", "cid"));       // [cid, dev]: one step along any edge
 ```
 
 | Pattern | Matches |
@@ -194,9 +199,8 @@ org.find(List.of("bob", "cid"), "-[]->");         // [cid, dev]: one step along 
 | `x*`, `x+`, `x?`, `x{n}`, `x{n,}`, `x{n,m}` | repetitions, as in regular expressions |
 
 What a label means is up to a `LabelSyntax`, which turns the text in the brackets into a predicate
-on labels. `Graph.find` compares the text with the labels' `toString()`, which suits strings and
-enums. For other labels, compile a pattern with one of these; a compiled pattern can be reused on
-any graph:
+on labels. `PathPattern.compile(pattern)` compares the text with the labels' `toString()`, which
+suits strings and enums. For other labels, compile a pattern with one of these:
 
 * `LabelSyntax.parsed(text -> label)`: the text is parsed into a label, compared with `equals`;
 * `LabelSyntax.names(label -> name)`: the text is compared with a name of each label;
@@ -229,7 +233,7 @@ above.find(org, "dev");                               // [cid, bob, ann]
 
 PathPattern.<String>builder()
         .group(g -> g.backward("manages"::equals).or().forward("mentors"::equals)).oneOrMore()
-        .then(PathPattern.compile("-[]->?", LabelSyntax.names(String::valueOf)))   // a compiled part
+        .then(PathPattern.compile("-[]->?"))          // a compiled pattern as a part
         .build();                                     // (<-[?]- | -[?]->)+ -[]->?
 ```
 

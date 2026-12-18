@@ -1,4 +1,4 @@
-package io.github.ralfspoeth.graph;
+package io.github.ralfspoeth.graph.query;
 
 import org.jspecify.annotations.Nullable;
 

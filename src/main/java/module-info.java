@@ -16,5 +16,6 @@ import org.jspecify.annotations.NullMarked;
 @NullMarked
 module io.github.ralfspoeth.graph {
     exports io.github.ralfspoeth.graph;
+    exports io.github.ralfspoeth.graph.query;
     requires static org.jspecify;
 }

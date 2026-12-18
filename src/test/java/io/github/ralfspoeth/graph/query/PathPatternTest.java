@@ -1,5 +1,6 @@
-package io.github.ralfspoeth.graph;
+package io.github.ralfspoeth.graph.query;
 
+import io.github.ralfspoeth.graph.Graph;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -25,7 +26,7 @@ class PathPatternTest {
             .immutable();
 
     private static List<String> find(Graph<String, ?> g, String start, String pattern) {
-        return List.copyOf(g.find(start, pattern));
+        return List.copyOf(PathPattern.compile(pattern).find(g, start));
     }
 
     @Test
@@ -71,32 +72,32 @@ class PathPatternTest {
     @Test
     void cyclesTerminate() {
         var ring = Graph.<Integer, String>directed().link(0, 1, "x").link(1, 2, "x").link(2, 0, "x");
-        assertEquals(Set.of(0, 1, 2), ring.find(0, "-[x]->*"));
-        assertEquals(Set.of(0), ring.find(0, "(-[x]->{3})+"));
-        assertEquals(Set.of(0, 1, 2), ring.find(0, "(-[x]->*)*"));
+        assertEquals(Set.of(0, 1, 2), PathPattern.compile("-[x]->*").find(ring, 0));
+        assertEquals(Set.of(0), PathPattern.compile("(-[x]->{3})+").find(ring, 0));
+        assertEquals(Set.of(0, 1, 2), PathPattern.compile("(-[x]->*)*").find(ring, 0));
         var loop = Graph.<Integer, String>directed().link(0, 0, "x");
-        assertEquals(Set.of(0), loop.find(0, "-[x]->+"));
+        assertEquals(Set.of(0), PathPattern.compile("-[x]->+").find(loop, 0));
     }
 
     @Test
     void theEmptyPatternMatchesTheStartNodes() {
         assertEquals(List.of("ann"), find(ORG, "ann", ""));
         assertEquals(List.of("ann", "bob"), find(ORG, "ann", "-[]->{0,1}"));
-        assertEquals(Set.of("ann", "dev"), ORG.find(List.of("ann", "dev"), "  "));
+        assertEquals(Set.of("ann", "dev"), PathPattern.compile("  ").find(ORG, List.of("ann", "dev")));
     }
 
     @Test
     void severalStartNodes() {
-        assertEquals(Set.of("bob", "dev"), ORG.find(List.of("ann", "cid"), "-[]->"));
-        assertEquals(Set.of(), ORG.find(List.of(), "-[]->"));
+        assertEquals(Set.of("bob", "dev"), PathPattern.compile("-[]->").find(ORG, List.of("ann", "cid")));
+        assertEquals(Set.of(), PathPattern.compile("-[]->").find(ORG, List.of()));
     }
 
     @Test
     void undirectedGraphsIgnoreTheDirection() {
         var g = Graph.<String, String>undirected().link("a", "b", "x").link("c", "b", "x");
-        assertEquals(Set.of("b"), g.find("a", "-[x]->"));
-        assertEquals(Set.of("b"), g.find("a", "<-[x]-"));
-        assertEquals(Set.of("a", "c"), g.find("a", "-[x]-> -[x]->"));
+        assertEquals(Set.of("b"), PathPattern.compile("-[x]->").find(g, "a"));
+        assertEquals(Set.of("b"), PathPattern.compile("<-[x]-").find(g, "a"));
+        assertEquals(Set.of("a", "c"), PathPattern.compile("-[x]-> -[x]->").find(g, "a"));
     }
 
     @Test
@@ -115,7 +116,7 @@ class PathPatternTest {
         var g = Graph.<String, Rel>directed().link("a", "b", new Rel("friend", 2020)).link("b", "c", new Rel("colleague", 2024));
         var p = PathPattern.compile("-[friend]-> -[colleague]->", LabelSyntax.names(Rel::kind));
         assertEquals(Set.of("c"), p.find(g, "a"));
-        assertEquals(Set.of(), g.find("a", "-[friend]->"), "Graph.find compares with toString()");
+        assertEquals(Set.of(), PathPattern.compile("-[friend]->").find(g, "a"), "compile(pattern) compares with toString()");
     }
 
     @Test
@@ -125,7 +126,7 @@ class PathPatternTest {
         assertEquals(List.of("d"), find(g, "a", "-['works for']-> -['it''s']-> -[x.y-z_$1]->"));
         assertEquals(List.of("b"), find(g, "a", "-[works for]->"), "blanks within a label are part of it");
         var nulls = Graph.<String, Void>directed().link("a", "b");
-        assertEquals(Set.of("b"), nulls.find("a", "-[null]->"), "String.valueOf(null)");
+        assertEquals(Set.of("b"), PathPattern.compile("-[null]->").find(nulls, "a"), "String.valueOf(null)");
     }
 
     @Test
@@ -154,7 +155,7 @@ class PathPatternTest {
                 assertEquals(List.of("ann"), find(ORG, "ann", "-[a]-> |"));
                 continue;
             }
-            var e = assertThrows(PatternSyntaxException.class, () -> ORG.find("ann", c.pattern()), c.pattern());
+            var e = assertThrows(PatternSyntaxException.class, () -> PathPattern.compile(c.pattern()).find(ORG, "ann"), c.pattern());
             assertEquals(c.index(), e.getIndex(), c.pattern() + ": " + e.getMessage());
             assertEquals(c.pattern(), e.getPattern());
         }
@@ -162,7 +163,7 @@ class PathPatternTest {
 
     @Test
     void placeholdersAndPredicatesMustMatchInNumber() {
-        assertThrows(IllegalArgumentException.class, () -> ORG.find("ann", "-[?]->"));
+        assertThrows(IllegalArgumentException.class, () -> PathPattern.compile("-[?]->").find(ORG, "ann"));
         assertThrows(IllegalArgumentException.class,
                 () -> PathPattern.compile("-[a]->", LabelSyntax.<String>parsed(Function.identity()), _ -> true));
         assertThrows(IllegalArgumentException.class,
@@ -171,8 +172,8 @@ class PathPatternTest {
 
     @Test
     void startNodesMustBeInTheGraph() {
-        assertThrows(IllegalArgumentException.class, () -> ORG.find("zoe", "-[]->"));
-        assertThrows(IllegalArgumentException.class, () -> ORG.find(List.of("ann", "zoe"), "-[]->"));
+        assertThrows(IllegalArgumentException.class, () -> PathPattern.compile("-[]->").find(ORG, "zoe"));
+        assertThrows(IllegalArgumentException.class, () -> PathPattern.compile("-[]->").find(ORG, List.of("ann", "zoe")));
     }
 
     @Test
