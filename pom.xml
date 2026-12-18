@@ -94,7 +94,9 @@
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- only for the JSON example among the tests -->
+        <!-- only for the JSON example among the tests (src/test/java/.../graph/json);
+             once a version is released to Maven Central, that example may move to
+             greyson-competition, and these three dependencies with it -->
         <dependency>
             <groupId>io.github.ralfspoeth</groupId>
             <artifactId>greyson</artifactId>

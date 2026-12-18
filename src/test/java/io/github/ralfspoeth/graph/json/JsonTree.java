@@ -69,6 +69,10 @@ import static java.util.Objects.requireNonNull;
  * {@link MutableGraph#immutable()}.
  * </p>
  *
+ * <p>
+ * This example lives among the tests while the library is unreleased; once a version
+ * is on Maven Central, it may move to {@code greyson-competition}.
+ * </p>
  */
 public final class JsonTree {
 
