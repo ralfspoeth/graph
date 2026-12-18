@@ -8,11 +8,15 @@ import io.github.ralfspoeth.graph.json.Step.Index;
 import io.github.ralfspoeth.graph.json.Step.Member;
 import io.github.ralfspoeth.json.Greyson;
 import io.github.ralfspoeth.json.data.*;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.*;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -33,6 +37,22 @@ class JsonTreeTest {
         return JsonTree.of(json,
                 v -> v instanceof JsonArray(List<JsonValue> elements) ? elements : null,
                 v -> v instanceof JsonObject(Map<String, JsonValue> members) ? members.entrySet() : null);
+    }
+
+    // Jackson 3; its node type has the same simple name as ours, hence fully qualified
+
+    private static MutableGraph<JsonNode<tools.jackson.databind.JsonNode>, Step> jackson(String json) {
+        return JsonTree.of(JsonMapper.shared().readTree(json),
+                n -> n.isArray() ? n : null,
+                n -> n.isObject() ? n.properties() : null);
+    }
+
+    // Gson
+
+    private static MutableGraph<JsonNode<JsonElement>, Step> gson(String json) {
+        return JsonTree.of(JsonParser.parseString(json),
+                e -> e.isJsonArray() ? e.getAsJsonArray() : null,
+                e -> e.isJsonObject() ? e.getAsJsonObject().entrySet() : null);
     }
 
     // the usual questions, answered by the graph
@@ -74,10 +94,66 @@ class JsonTreeTest {
         };
     }
 
-    private static final JsonValue PROJECT = parse("""
+    /**
+     * the document as the graph sees it, whatever the parser: the steps to each node,
+     * and what is there: an object, an array, or a leaf's JSON text
+     */
+    private static <J> Map<List<Step>, String> shape(Graph<JsonNode<J>, Step> g, Function<? super J, String> json) {
+        var result = new HashMap<List<Step>, String>();
+        for (var node : g.nodes()) {
+            result.put(stepsTo(g, node), switch (node) {
+                case JsonNode.ObjectNode<J> _ -> "{}";
+                case JsonNode.ArrayNode<J> _ -> "[]";
+                case JsonNode.Leaf<J> leaf -> json.apply(leaf.value());
+            });
+        }
+        return result;
+    }
+
+    private static final String PROJECT_TEXT = """
             {"name": "graph", "version": 1,
              "deps": [{"name": "basix", "version": 1}, {"name": "junit", "version": 6}]}
-            """);
+            """;
+
+    private static final JsonValue PROJECT = parse(PROJECT_TEXT);
+
+    @Test
+    void jacksonAndGsonGiveTheSameGraphAsGreyson() {
+        var greyson = shape(graph(PROJECT), JsonValue::json);
+        assertEquals(10, greyson.size());
+        assertEquals("\"junit\"", greyson.get(List.of(new Member("deps"), new Index(1), new Member("name"))));
+        assertEquals(greyson, shape(jackson(PROJECT_TEXT), Object::toString));
+        assertEquals(greyson, shape(gson(PROJECT_TEXT), Object::toString));
+    }
+
+    @Test
+    void eachNodeKeepsTheParsersOwnNode() {
+        var g = jackson(PROJECT_TEXT);
+        tools.jackson.databind.JsonNode junit = at(g, new Member("deps"), new Index(1)).orElseThrow().value();
+        assertEquals(6, junit.get("version").asInt());          // Jackson's API at hand
+
+        var h = gson(PROJECT_TEXT);
+        JsonElement name = at(h, new Member("name")).orElseThrow().value();
+        assertEquals("graph", name.getAsString());               // Gson's API at hand
+    }
+
+    @Test
+    void sharedParserObjectsStillGetOneNodePerPosition() {
+        // both parsers return one and the same object for every null in a document
+        var text = "[null, null, {\"a\": null}]";
+        assertOneNodePerPosition(jackson(text));
+        assertOneNodePerPosition(gson(text));
+    }
+
+    private static <J> void assertOneNodePerPosition(Graph<JsonNode<J>, Step> g) {
+        assertEquals(5, g.size());
+        var first = at(g, new Index(0)).orElseThrow();
+        var second = at(g, new Index(1)).orElseThrow();
+        var third = at(g, new Index(2), new Member("a")).orElseThrow();
+        assertSame(first.value(), second.value());
+        assertSame(first.value(), third.value());
+        assertEquals(3, Set.of(first, second, third).size());
+    }
 
     @Test
     void structure() {

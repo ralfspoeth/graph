@@ -181,8 +181,20 @@ g.layers();                                           // the document level by l
 ```
 
 The tests contain `JsonTree`, a version for any parser given just how to get an array's elements and
-an object's members (see `src/test/java/io/github/ralfspoeth/graph/json`). JSON is an example here,
-not part of the library, which has no JSON dependency.
+an object's members (see `src/test/java/io/github/ralfspoeth/graph/json`), run there with Greyson,
+Jackson 3 and Gson:
+
+```java
+JsonTree.of(jsonMapper.readTree(text),                      // Jackson
+        n -> n.isArray() ? n : null,
+        n -> n.isObject() ? n.properties() : null);
+
+JsonTree.of(JsonParser.parseString(text),                   // Gson
+        e -> e.isJsonArray() ? e.getAsJsonArray() : null,
+        e -> e.isJsonObject() ? e.getAsJsonObject().entrySet() : null);
+```
+
+JSON is an example here, not part of the library, which has no JSON dependency.
 
 ## License
 

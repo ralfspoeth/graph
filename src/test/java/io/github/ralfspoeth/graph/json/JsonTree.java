@@ -33,7 +33,7 @@ import static java.util.Objects.requireNonNull;
  * <tr><td>Greyson</td><td>{@code JsonValue}</td>
  * <td>{@code v -> v instanceof JsonArray a ? a.elements() : null}</td>
  * <td>{@code v -> v instanceof JsonObject o ? o.members().entrySet() : null}</td></tr>
- * <tr><td>Jackson</td><td>{@code JsonNode}</td>
+ * <tr><td>Jackson 3 (and 2.15+)</td><td>{@code JsonNode}</td>
  * <td>{@code n -> n.isArray() ? n : null}</td>
  * <td>{@code n -> n.isObject() ? n.properties() : null}</td></tr>
  * <tr><td>Gson</td><td>{@code JsonElement}</td>
@@ -43,6 +43,9 @@ import static java.util.Objects.requireNonNull;
  * <td>{@code v -> v instanceof JsonArray a ? a : null}</td>
  * <td>{@code v -> v instanceof JsonObject o ? o.entrySet() : null}</td></tr>
  * </table>
+ * <p>
+ * {@code JsonTreeTest} runs the Greyson, Jackson 3 and Gson rows; the JSON-P row is untested.
+ * </p>
  *
  * <p>
  * Members and elements keep the order the parser gives them:
