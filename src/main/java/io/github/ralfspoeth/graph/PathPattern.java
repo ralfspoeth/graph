@@ -4,7 +4,6 @@ import io.github.ralfspoeth.graph.Graph.Edge;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.PatternSyntaxException;
 
@@ -18,7 +17,7 @@ import static java.util.Objects.requireNonNull;
  * {@snippet :
  * var org = Graph.<String, String>directed()
  *         .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
- * var p = PathPattern.<String>compile("-[manages]->+ -[mentors]->?", Function.identity());
+ * var p = PathPattern.compile("-[manages]->+ -[mentors]->?", LabelSyntax.<String>parsed(Function.identity()));
  * p.find(org, "ann");  // [bob, cid, dev]
  * }
  *
@@ -32,7 +31,7 @@ import static java.util.Objects.requireNonNull;
  * <tr><td>{@code -[]->}</td><td>an edge with any label</td></tr>
  * <tr><td>{@code -[a|b]->}</td><td>an edge labeled {@code a} or {@code b}</td></tr>
  * <tr><td>{@code -[?]->}</td><td>an edge whose label satisfies the next of the predicates given to {@link #compile}</td></tr>
- * <tr><td>{@code -['a b']->}</td><td>a label which is not a plain word; {@code ''} stands for {@code '}</td></tr>
+ * <tr><td>{@code -['a|b']->}</td><td>text in single quotes may contain {@code ]} and {@code |}; {@code ''} stands for {@code '}</td></tr>
  * <tr><td><i>x y</i></td><td><i>x</i>, then <i>y</i> from where <i>x</i> ended</td></tr>
  * <tr><td><i>x</i> {@code |} <i>y</i></td><td><i>x</i> or <i>y</i></td></tr>
  * <tr><td>{@code (}<i>x</i>{@code )}</td><td><i>x</i>, as a group</td></tr>
@@ -40,15 +39,15 @@ import static java.util.Objects.requireNonNull;
  * <tr><td><i>x</i>{@code {n}}, <i>x</i>{@code {n,}}, <i>x</i>{@code {n,m}}</td><td><i>x</i> exactly {@code n} times, at least {@code n} times, {@code n} to {@code m} times</td></tr>
  * </table>
  * <p>
- * A plain word is a sequence of letters, digits and the characters {@code _ . $ -}.
  * Blanks between the parts of a pattern are ignored. The empty pattern matches the
  * start nodes themselves.
  * </p>
  * <p>
- * Names in brackets are compared with the text which the name function given to
- * {@link #compile} returns for a label; e.g. {@link Function#identity()} for string
- * labels, {@link String#valueOf(Object)} for enums, or a function picking a field
- * of a record. A label for which it returns {@code null} has no name.
+ * What a label such as {@code a} means is up to the {@link LabelSyntax} given to
+ * {@link #compile}: it gets the text up to the next {@code ]} or {@code |} outside
+ * quotes, e.g. {@code member: 'deps'}, and turns it into a predicate on labels.
+ * {@link LabelSyntax#parsed} parses the text into a label and compares with
+ * {@code equals}; {@link LabelSyntax#names} compares the text with a name of each label.
  * </p>
  *
  * <h2>Results</h2>
@@ -89,23 +88,23 @@ public final class PathPattern<L extends @Nullable Object> {
      * Compiles a pattern.
      *
      * @param pattern    the pattern, see the syntax above
-     * @param name       the name of a label, compared with the names in the pattern;
-     *                   may return {@code null} for a label without a name
+     * @param syntax     how the labels in the pattern are written
      * @param predicates the label predicates for the {@code ?} placeholders, in order
      * @param <L>        the type of the edge labels
      * @return the compiled pattern
-     * @throws PatternSyntaxException   if the pattern is malformed
+     * @throws PatternSyntaxException   if the pattern is malformed, or the syntax
+     *                                  fails on the text of a label
      * @throws IllegalArgumentException if there are more or fewer predicates than placeholders
      */
     @SafeVarargs
     public static <L extends @Nullable Object> PathPattern<L> compile(
             String pattern,
-            Function<? super L, ? extends @Nullable String> name,
+            LabelSyntax<L> syntax,
             Predicate<? super L>... predicates) {
         requireNonNull(pattern);
-        requireNonNull(name);
+        requireNonNull(syntax);
         var args = List.of(predicates);
-        var parser = new Parser<L>(pattern, name, args);
+        var parser = new Parser<L>(pattern, syntax, args);
         var ast = parser.parse();
         if (parser.used < args.size()) {
             throw new IllegalArgumentException(
@@ -265,14 +264,14 @@ public final class PathPattern<L extends @Nullable Object> {
     /** recursive descent; {@code alternatives := sequence ('|' sequence)*} */
     private static final class Parser<L extends @Nullable Object> {
         private final String src;
-        private final Function<? super L, ? extends @Nullable String> name;
+        private final LabelSyntax<L> syntax;
         private final List<Predicate<? super L>> predicates;
         private int pos;
         int used;
 
-        Parser(String src, Function<? super L, ? extends @Nullable String> name, List<Predicate<? super L>> predicates) {
+        Parser(String src, LabelSyntax<L> syntax, List<Predicate<? super L>> predicates) {
             this.src = src;
-            this.name = name;
+            this.syntax = syntax;
             this.predicates = predicates;
         }
 
@@ -367,46 +366,39 @@ public final class PathPattern<L extends @Nullable Object> {
             };
         }
 
+        /** a placeholder, or the text up to the next ] or | outside quotes, handed to the syntax */
         private Predicate<? super L> label() {
             skipBlanks();
-            if (accept("?")) {
+            int begin = pos;
+            boolean quoted = false;
+            while (pos < src.length() && (quoted || (src.charAt(pos) != ']' && src.charAt(pos) != '|'))) {
+                if (src.charAt(pos) == '\'') quoted = !quoted;
+                pos++;
+            }
+            if (quoted) {
+                pos = src.indexOf('\'', begin);
+                throw error("unterminated quote");
+            }
+            var text = src.substring(begin, pos).strip();
+            if (text.isEmpty()) {
+                pos = begin;
+                throw error("expected a label");
+            }
+            if (text.equals("?")) {
                 if (used == predicates.size()) {
                     throw new IllegalArgumentException("more placeholders than the " + predicates.size()
                                                        + " predicates given in " + src);
                 }
                 return requireNonNull(predicates.get(used++), "predicate");
             }
-            String text = src.startsWith("'", pos) ? quoted() : word();
-            return l -> text.equals(name.apply(l));
-        }
-
-        private String quoted() {
-            int begin = pos++;
-            var sb = new StringBuilder();
-            while (true) {
-                if (pos == src.length()) {
-                    pos = begin;
-                    throw error("unterminated quote");
-                }
-                char c = src.charAt(pos++);
-                if (c == '\'') {
-                    if (src.startsWith("'", pos)) {
-                        sb.append('\'');
-                        pos++;
-                    } else return sb.toString();
-                } else sb.append(c);
+            try {
+                return requireNonNull(syntax.matcher(text), "the label syntax returned null");
+            } catch (RuntimeException e) {
+                pos = begin;
+                var error = error("not a label: " + text + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
+                error.initCause(e);
+                throw error;
             }
-        }
-
-        private String word() {
-            int begin = pos;
-            while (pos < src.length() && isWordChar(src.charAt(pos))) pos++;
-            if (begin == pos) throw error("expected a label: a word, a quoted name, or '?'");
-            return src.substring(begin, pos);
-        }
-
-        private static boolean isWordChar(char c) {
-            return Character.isLetterOrDigit(c) || c == '_' || c == '.' || c == '$' || c == '-';
         }
 
         private void expect(String s) {

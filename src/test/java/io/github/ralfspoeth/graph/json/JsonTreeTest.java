@@ -2,6 +2,7 @@ package io.github.ralfspoeth.graph.json;
 
 import io.github.ralfspoeth.graph.Graph;
 import io.github.ralfspoeth.graph.Graph.Edge;
+import io.github.ralfspoeth.graph.LabelSyntax;
 import io.github.ralfspoeth.graph.MutableGraph;
 import io.github.ralfspoeth.graph.PathPattern;
 import io.github.ralfspoeth.graph.Traversal;
@@ -158,35 +159,55 @@ class JsonTreeTest {
 
     // path patterns over a document, like a small JSONPath
 
-    /** a member's name, or an array index as text */
-    private static String text(Step step) {
-        return switch (step) {
-            case Member m -> m.name();
-            case Index i -> String.valueOf(i.i());
+    /** {@code member: 'name'} or {@code index: 5}; {@code member: *} and {@code index: *} for any */
+    private static final LabelSyntax<Step> STEPS = text -> {
+        var kindAndValue = text.split(":", 2);
+        if (kindAndValue.length < 2) throw new IllegalArgumentException("expected member: 'name' or index: n");
+        var kind = kindAndValue[0].strip();
+        var value = kindAndValue[1].strip();
+        return switch (kind) {
+            case "member" -> value.equals("*")
+                    ? s -> s instanceof Member
+                    : new Member(LabelSyntax.unquote(value))::equals;
+            case "index" -> value.equals("*")
+                    ? s -> s instanceof Index
+                    : new Index(Integer.parseInt(value))::equals;
+            default -> throw new IllegalArgumentException("expected member or index, not " + kind);
         };
+    };
+
+    private static List<JsonValue> find(Graph<JsonNode<JsonValue>, Step> g, String pattern) {
+        return PathPattern.compile(pattern, STEPS).find(g, root(g)).stream().map(JsonNode::value).toList();
     }
 
     @Test
     void pathPatterns() {
         var g = graph(PROJECT);
-        var root = root(g);
-        var depNames = PathPattern.<Step>compile("-[deps]-> -[]-> -[name]->", JsonTreeTest::text);
         assertEquals(List.of(Basic.of("basix"), Basic.of("junit")),
-                depNames.find(g, root).stream().map(JsonNode::value).toList());
-
-        var junitVersion = PathPattern.<Step>compile("-[deps]-> -[1]-> -[version]->", JsonTreeTest::text);
-        assertEquals(List.of(Basic.of(6)), junitVersion.find(g, root).stream().map(JsonNode::value).toList());
-
+                find(g, "-[member: 'deps']-> -[index: *]-> -[member: 'name']->"));
+        assertEquals(List.of(Basic.of(6)),
+                find(g, "-[member: deps]-> -[index: 1]-> -[member: version]->"));
         // every "name" anywhere in the document, like JSONPath's $..name
-        var allNames = PathPattern.<Step>compile("-[]->* -[name]->", JsonTreeTest::text);
         assertEquals(List.of(Basic.of("graph"), Basic.of("basix"), Basic.of("junit")),
-                allNames.find(g, root).stream().map(JsonNode::value).toList());
-
+                find(g, "(-[member: *]-> | -[index: *]->)* -[member: name]->"));
         // up again: from each version to the object holding it, then to that object's name
-        var versions = PathPattern.<Step>compile("-[]->* -[version]->", JsonTreeTest::text).find(g, root);
-        var namesOfVersioned = PathPattern.<Step>compile("<-[version]- -[name]->", JsonTreeTest::text);
+        var versions = PathPattern.compile("-[member: *|index: *]->* -[member: version]->", STEPS).find(g, root(g));
+        var names = PathPattern.compile("<-[member: version]- -[member: name]->", STEPS).find(g, versions);
         assertEquals(Set.of(Basic.of("graph"), Basic.of("basix"), Basic.of("junit")),
-                Set.copyOf(namesOfVersioned.find(g, versions).stream().map(JsonNode::value).toList()));
+                Set.copyOf(names.stream().map(JsonNode::value).toList()));
+    }
+
+    @Test
+    void stepsWithUnusualNames() {
+        var g = graph(parse("{\"it's\": {\"a|b]\": 1}}"));
+        assertEquals(List.of(Basic.of(1)), find(g, "-[member: 'it''s']-> -[member: 'a|b]']->"));
+    }
+
+    @Test
+    void misspelledStepsFailEarly() {
+        var e = assertThrows(java.util.regex.PatternSyntaxException.class,
+                () -> PathPattern.compile("-[member: deps]-> -[idx: 1]->", STEPS));
+        assertEquals(20, e.getIndex());
     }
 
     @Test

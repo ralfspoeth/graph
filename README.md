@@ -160,22 +160,30 @@ org.find(List.of("bob", "cid"), "-[]->");         // [cid, dev]: one step along 
 | Pattern | Matches |
 |---|---|
 | `-[a]->`, `<-[a]-`, `-[a]-` | an edge labeled `a`: forwards, backwards, either way |
-| `-[]->`, `-[a\|b]->`, `-['a b']->` | any label; `a` or `b`; a name that is not a plain word |
+| `-[]->`, `-[a\|b]->`, `-['a\|b']->` | any label; `a` or `b`; quotes for text with `]` or `\|` |
 | `-[?]->` | a label satisfying the next predicate given to `compile` |
 | `x y`, `x \| y`, `(x)` | `x` then `y`; `x` or `y`; a group |
 | `x*`, `x+`, `x?`, `x{n}`, `x{n,}`, `x{n,m}` | repetitions, as in regular expressions |
 
-`Graph.find` compares names with the labels' `toString()`, which suits strings and enums. For other
-labels, compile a pattern with a function naming them, and placeholders for anything else; a compiled
-pattern can be reused on any graph:
+What a label means is up to a `LabelSyntax`, which turns the text in the brackets into a predicate on
+labels. `Graph.find` compares the text with the labels' `toString()`, which suits strings and enums.
+For other labels, compile a pattern with one of these, and `?` placeholders for anything else; a
+compiled pattern can be reused on any graph:
+
+* `LabelSyntax.parsed(text -> label)`: the text is parsed into a label, compared with `equals`;
+* `LabelSyntax.names(label -> name)`: the text is compared with a name of each label;
+* `LabelSyntax.predicates(text -> predicate)`, or any lambda: a syntax of one's own, e.g. `[km < 40]`.
 
 ```java
 record Road(String name, int km) {}
 
-var shortHops = PathPattern.<Road>compile("-[?]->+", Road::name, road -> road.km() < 40);
-shortHops.find(roads, "A");                       // everywhere reachable in hops under 40 km
-PathPattern.<Road>compile("-[A1|A7]->*", Road::name).find(roads, "A");
+var byName = LabelSyntax.names(Road::name);
+PathPattern.compile("-[A1|A7]->*", byName).find(roads, "A");            // along the A1 and the A7
+PathPattern.compile("-[?]->+", byName, road -> road.km() < 40).find(roads, "A");  // in hops under 40 km
 ```
+
+A syntax which fails on a label's text, e.g. by a parse error, makes `compile` fail with a
+`PatternSyntaxException` pointing at the label.
 
 ## Example: JSON
 
@@ -229,14 +237,22 @@ JsonTree.of(JsonParser.parseString(text),                   // Gson
         e -> e.isJsonObject() ? e.getAsJsonObject().entrySet() : null);
 ```
 
-With a function naming the steps, path patterns work like a small JSONPath:
+With a label syntax for steps, `member: 'name'` and `index: 5`, path patterns work like a small
+JSONPath:
 
 ```java
-var names = PathPattern.<Step>compile("-[]->* -[name]->", step -> switch (step) {  // $..name
-    case Step.Member m -> m.name();
-    case Step.Index i -> String.valueOf(i.i());
-});
-names.find(g, g.source().orElseThrow());
+LabelSyntax<Step> steps = text -> {
+    var kindAndValue = text.split(":", 2);
+    var value = kindAndValue[1].strip();
+    return switch (kindAndValue[0].strip()) {
+        case "member" -> value.equals("*") ? s -> s instanceof Member : new Member(LabelSyntax.unquote(value))::equals;
+        case "index" -> value.equals("*") ? s -> s instanceof Index : new Index(Integer.parseInt(value))::equals;
+        default -> throw new IllegalArgumentException("expected member: 'name' or index: n");
+    };
+};
+var root = g.source().orElseThrow();
+PathPattern.compile("-[member: 'deps']-> -[index: *]-> -[member: 'name']->", steps).find(g, root);
+PathPattern.compile("-[member: *|index: *]->* -[member: name]->", steps).find(g, root);  // $..name
 ```
 
 JSON is an example here, not part of the library, which has no JSON dependency.

@@ -280,10 +280,10 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
 
     /**
      * Finds the nodes at which a route matching a {@link PathPattern} ends,
-     * starting from the given node; names in the pattern are compared with
-     * {@link String#valueOf(Object)} of the labels, which suits labels such as
-     * strings and enums. For other labels, or to reuse a pattern, compile one
-     * with {@link PathPattern#compile}.
+     * starting from the given node; the labels in the pattern are compared with
+     * {@link String#valueOf(Object)} of the edge labels, see {@link LabelSyntax#names},
+     * which suits labels such as strings and enums. For other labels, or to reuse
+     * a pattern, compile one with {@link PathPattern#compile}.
      * {@snippet :
      * var org = Graph.<String, String>directed()
      *         .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
@@ -299,7 +299,7 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
      *                                  or the pattern has placeholders
      */
     default Set<T> find(T start, String pattern) {
-        return PathPattern.<L>compile(pattern, String::valueOf).find(this, start);
+        return PathPattern.compile(pattern, LabelSyntax.<L>names(String::valueOf)).find(this, start);
     }
 
     /**
@@ -314,7 +314,7 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
      *                                  or the pattern has placeholders
      */
     default Set<T> find(Iterable<? extends T> starts, String pattern) {
-        return PathPattern.<L>compile(pattern, String::valueOf).find(this, starts);
+        return PathPattern.compile(pattern, LabelSyntax.<L>names(String::valueOf)).find(this, starts);
     }
 
     /**
