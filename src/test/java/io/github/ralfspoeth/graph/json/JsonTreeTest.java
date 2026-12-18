@@ -3,6 +3,7 @@ package io.github.ralfspoeth.graph.json;
 import io.github.ralfspoeth.graph.Graph;
 import io.github.ralfspoeth.graph.Graph.Edge;
 import io.github.ralfspoeth.graph.MutableGraph;
+import io.github.ralfspoeth.graph.PathPattern;
 import io.github.ralfspoeth.graph.Traversal;
 import io.github.ralfspoeth.graph.json.Step.Index;
 import io.github.ralfspoeth.graph.json.Step.Member;
@@ -153,6 +154,39 @@ class JsonTreeTest {
         assertSame(first.value(), second.value());
         assertSame(first.value(), third.value());
         assertEquals(3, Set.of(first, second, third).size());
+    }
+
+    // path patterns over a document, like a small JSONPath
+
+    /** a member's name, or an array index as text */
+    private static String text(Step step) {
+        return switch (step) {
+            case Member m -> m.name();
+            case Index i -> String.valueOf(i.i());
+        };
+    }
+
+    @Test
+    void pathPatterns() {
+        var g = graph(PROJECT);
+        var root = root(g);
+        var depNames = PathPattern.<Step>compile("-[deps]-> -[]-> -[name]->", JsonTreeTest::text);
+        assertEquals(List.of(Basic.of("basix"), Basic.of("junit")),
+                depNames.find(g, root).stream().map(JsonNode::value).toList());
+
+        var junitVersion = PathPattern.<Step>compile("-[deps]-> -[1]-> -[version]->", JsonTreeTest::text);
+        assertEquals(List.of(Basic.of(6)), junitVersion.find(g, root).stream().map(JsonNode::value).toList());
+
+        // every "name" anywhere in the document, like JSONPath's $..name
+        var allNames = PathPattern.<Step>compile("-[]->* -[name]->", JsonTreeTest::text);
+        assertEquals(List.of(Basic.of("graph"), Basic.of("basix"), Basic.of("junit")),
+                allNames.find(g, root).stream().map(JsonNode::value).toList());
+
+        // up again: from each version to the object holding it, then to that object's name
+        var versions = PathPattern.<Step>compile("-[]->* -[version]->", JsonTreeTest::text).find(g, root);
+        var namesOfVersioned = PathPattern.<Step>compile("<-[version]- -[name]->", JsonTreeTest::text);
+        assertEquals(Set.of(Basic.of("graph"), Basic.of("basix"), Basic.of("junit")),
+                Set.copyOf(namesOfVersioned.find(g, versions).stream().map(JsonNode::value).toList()));
     }
 
     @Test

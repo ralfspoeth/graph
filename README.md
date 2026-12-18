@@ -22,6 +22,7 @@ usual graph algorithms, and lazy traversals.
 * `Weights<W>`: how weights of any type add up and compare.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
+* `PathPattern<L>`: a compiled pattern of routes through a graph, such as `-[manages]->+`.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once and
 can be traversed both ways. Nodes are compared by `equals`. Two nodes may be connected by several
@@ -142,6 +143,40 @@ Traversal.<File>ofTree(f -> f.isDirectory() ? List.of(f.listFiles()) : List.of()
 graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependencies first
 ```
 
+## Path patterns
+
+A path pattern is a regular expression over edges. `find` returns the nodes where a matching route
+ends, nearer ones first; cycles are fine.
+
+```java
+var org = Graph.<String, String>directed()
+        .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
+
+org.find("ann", "-[manages]->+");                 // [bob, cid]: everyone ann manages, directly or not
+org.find("dev", "<-[mentors]- <-[manages]-*");    // [cid, bob, ann]: dev's mentor and their managers
+org.find(List.of("bob", "cid"), "-[]->");         // [cid, dev]: one step along any edge
+```
+
+| Pattern | Matches |
+|---|---|
+| `-[a]->`, `<-[a]-`, `-[a]-` | an edge labeled `a`: forwards, backwards, either way |
+| `-[]->`, `-[a\|b]->`, `-['a b']->` | any label; `a` or `b`; a name that is not a plain word |
+| `-[?]->` | a label satisfying the next predicate given to `compile` |
+| `x y`, `x \| y`, `(x)` | `x` then `y`; `x` or `y`; a group |
+| `x*`, `x+`, `x?`, `x{n}`, `x{n,}`, `x{n,m}` | repetitions, as in regular expressions |
+
+`Graph.find` compares names with the labels' `toString()`, which suits strings and enums. For other
+labels, compile a pattern with a function naming them, and placeholders for anything else; a compiled
+pattern can be reused on any graph:
+
+```java
+record Road(String name, int km) {}
+
+var shortHops = PathPattern.<Road>compile("-[?]->+", Road::name, road -> road.km() < 40);
+shortHops.find(roads, "A");                       // everywhere reachable in hops under 40 km
+PathPattern.<Road>compile("-[A1|A7]->*", Road::name).find(roads, "A");
+```
+
 ## Example: JSON
 
 With `unfold`, a JSON document becomes a tree with one node per position and edges labeled by
@@ -192,6 +227,16 @@ JsonTree.of(jsonMapper.readTree(text),                      // Jackson
 JsonTree.of(JsonParser.parseString(text),                   // Gson
         e -> e.isJsonArray() ? e.getAsJsonArray() : null,
         e -> e.isJsonObject() ? e.getAsJsonObject().entrySet() : null);
+```
+
+With a function naming the steps, path patterns work like a small JSONPath:
+
+```java
+var names = PathPattern.<Step>compile("-[]->* -[name]->", step -> switch (step) {  // $..name
+    case Step.Member m -> m.name();
+    case Step.Index i -> String.valueOf(i.i());
+});
+names.find(g, g.source().orElseThrow());
 ```
 
 JSON is an example here, not part of the library, which has no JSON dependency.
