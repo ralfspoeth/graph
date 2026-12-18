@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this library are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+**Until version 1.0, the API may change in any release**, including in incompatible ways. Such
+changes are listed here under *Changed* or *Removed*.
+
+## [0.1] - 2026-12-18
+
+The initial release.
+
+### Added
+
+- `Graph<T, L>`, a sealed read-only API for directed and undirected graphs with nodes of type `T`
+  and edge labels of any type `L`, including `null` where the label type admits it; several edges
+  with different labels between the same two nodes, and edges from a node to itself.
+- `MutableGraph<T, L>` and `ImmutableGraph<T, L>`, with `mutable()` and `immutable()` to convert
+  between them; `Graph.directed()`, `Graph.undirected()` and `Graph.empty()` to start one.
+- Building graphs from nodes and edges, or grown from a successor function: `addAll`, `discover`
+  and `unfold`.
+- Queries: successors, predecessors, sources, sinks, `source()`, `sink()`, `edgesBetween`,
+  `isLinked`, `reachableFrom`, `reaching`.
+- Algorithms: induced subgraphs, connected components, cycle detection, topological order,
+  `layers()`, all simple paths, shortest paths by edge count or by weight, `transpose()` and
+  `transitiveClosure()`.
+- `Path<T, L>`, an immutable path through a graph.
+- `Weights<W>`, weights of any type read from the labels, with instances for `int`, `long`,
+  `double`, `BigDecimal` and `Duration`.
+- `Traversal<T>`, lazy breadth-first and depth-first traversals of graphs, trees, or any
+  structure given by a successor function.
+- `PathPattern<L>`, patterns of routes through a graph such as `-[manages]->+`, compiled from
+  text or built with `PathPattern.builder()`; `LabelSyntax<L>` for how labels are written in
+  them; and `Graph.find` as a shortcut.
+
+[0.1]: https://github.com/ralfspoeth/graph/releases/tag/graph-0.1
