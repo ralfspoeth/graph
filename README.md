@@ -31,7 +31,8 @@ for the nullness annotations, which is not needed at run time.
 
 **Contents:** [Overview](#overview) · [Building graphs](#building-graphs) · [Weights](#weights) ·
 [Algorithms](#algorithms) · [Traversals](#traversals) · [Path patterns](#path-patterns) ·
-[Example: JSON](#example-json) · [Compared with Guava](#compared-with-guavas-commongraph)
+[Example: JSON](#example-json) · [Compared with Guava](#compared-with-guavas-commongraph) ·
+[Path patterns and Cypher](#path-patterns-and-cypher)
 
 ## Overview
 
@@ -338,6 +339,39 @@ Guava keeps its graph algorithms to a minimum by design and leaves them to other
 mature, widely used, and the right choice where Guava is used already or where its live views,
 element orders or `Network`s with unique edge objects are needed. This library is young, and
 aims for a single small type with the common algorithms built in.
+
+## Path patterns and Cypher
+
+Path patterns borrow their arrows from [Cypher](https://neo4j.com/docs/cypher-manual/current/), the
+query language of Neo4j, but they are far smaller: a path pattern answers one question, where routes
+of a given shape lead. In their meaning they are closer to
+[SPARQL property paths](https://www.w3.org/TR/sparql11-query/#propertypaths).
+
+| Path pattern | Cypher |
+|---|---|
+| `-[manages]->`, `<-[manages]-`, `-[manages]-` | `-[:MANAGES]->`, `<-[:MANAGES]-`, `-[:MANAGES]-` |
+| `-[manages\|mentors]->`, `-[]->` | `-[:MANAGES\|MENTORS]->`, `-->` |
+| `-[manages]->+`, `*`, `{2,3}` | `-[:MANAGES]->+`, `*`, `{2,3}` |
+| `(-[a]-> -[b]->)+` | `(()-[:A]->()-[:B]->())+` |
+| `-[a]-> \| -[b]->` | `UNION` of two queries |
+| `-[?]->` with a Java predicate | `WHERE`, or a `$parameter` |
+| `PathPattern.compile("-[manages]->+").find(org, "ann")` | `MATCH (:Person {name: 'ann'})-[:MANAGES]->+(x) RETURN DISTINCT x` |
+
+Cypher has much that path patterns don't: conditions on nodes within a pattern, variables for the
+nodes and edges in between, several patterns joined in one query, results as rows with aggregation
+and ordering, path selectors such as `ALL SHORTEST`, changing data, and a database with indexes
+and a query planner.
+
+The two also differ in what a match is. Cypher returns every match as a row of its own, with no
+edge used twice in one match; on a large graph, `-[:MANAGES]->+` can produce exponentially many
+rows. A path pattern asks only which nodes, edges or shortest paths the matching routes give,
+as SPARQL property paths do; its search visits each node at most once per position in the pattern,
+so the time it takes is bounded by the size of the graph times the length of the pattern, even
+with `*` on a graph with cycles.
+
+In return, path patterns run in-process on any `Graph`, with labels of any type, Java predicates
+or a label syntax of one's own, and a typed builder in place of text; their results are Java
+collections and graphs which the other algorithms take as they are.
 
 ## License
 
