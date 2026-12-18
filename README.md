@@ -26,6 +26,9 @@ deps.transpose().reachableFrom("core");           // [core, lib, app]: everythin
 The module is `io.github.ralfspoeth.graph`. Its only dependency is [JSpecify](https://jspecify.dev)
 for the nullness annotations, which is not needed at run time.
 
+> **Until version 1.0, the API may change in any release**, also in incompatible ways. The
+> [changelog](CHANGELOG.md) lists every change.
+
 **Contents:** [Overview](#overview) · [Building graphs](#building-graphs) · [Weights](#weights) ·
 [Algorithms](#algorithms) · [Traversals](#traversals) · [Path patterns](#path-patterns) ·
 [Example: JSON](#example-json) · [Compared with Guava](#compared-with-guavas-commongraph)
