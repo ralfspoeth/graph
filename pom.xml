@@ -9,7 +9,7 @@
     </parent>
 
     <artifactId>graph</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>0.1-SNAPSHOT</version>
     <packaging>jar</packaging>
     <url>https://github.com/ralfspoeth/graph</url>
     <properties>
@@ -82,11 +82,6 @@
         <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.github.ralfspoeth</groupId>
-            <artifactId>basix</artifactId>
-            <version>1.6.1</version>
         </dependency>
         <!-- testing -->
         <dependency>

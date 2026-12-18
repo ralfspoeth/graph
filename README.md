@@ -1,15 +1,34 @@
 # Java Graph Library
 
 Directed and undirected graphs with labeled edges for Java 25: mutable and immutable graphs, the
-usual graph algorithms, and lazy traversals.
+usual graph algorithms, lazy traversals, and path patterns, a small query language over routes.
+
+```java
+var deps = Graph.<String, String>directed()
+        .link("app", "lib", "compile")
+        .link("app", "junit", "test")
+        .link("lib", "core", "compile")
+        .immutable();
+
+deps.topologicalOrder();                          // [app, lib, junit, core]
+deps.find("app", "-[compile]->+");                // [lib, core]: everything app needs to compile
+deps.transpose().reachableFrom("core");           // [core, lib, app]: everything that depends on core
+```
 
 ```xml
 <dependency>
     <groupId>io.github.ralfspoeth</groupId>
     <artifactId>graph</artifactId>
-    <version>0.0.1-SNAPSHOT</version> <!-- not released yet -->
+    <version>0.1</version>
 </dependency>
 ```
+
+The module is `io.github.ralfspoeth.graph`. Its only dependency is [JSpecify](https://jspecify.dev)
+for the nullness annotations, which is not needed at run time.
+
+**Contents:** [Overview](#overview) · [Building graphs](#building-graphs) · [Weights](#weights) ·
+[Algorithms](#algorithms) · [Traversals](#traversals) · [Path patterns](#path-patterns) ·
+[Example: JSON](#example-json) · [Compared with Guava](#compared-with-guavas-commongraph)
 
 ## Overview
 
@@ -18,18 +37,23 @@ usual graph algorithms, and lazy traversals.
 * `MutableGraph<T, L>`: add and remove nodes, link and unlink edges, all chainable. It doubles
   as the builder of immutable graphs.
 * `ImmutableGraph<T, L>`: an unmodifiable graph.
+* `Graph.Edge<T, L>`: an edge, a record of its two nodes and its label.
 * `Path<T, L>`: an immutable path through a graph.
 * `Weights<W>`: how weights of any type add up and compare.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
-* `PathPattern<L>`: a compiled pattern of routes through a graph, such as `-[manages]->+`.
+* `PathPattern<L>` and `LabelSyntax<L>`: compiled patterns of routes through a graph, such as
+  `-[manages]->+`, and how the labels in them are written.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once and
 can be traversed both ways. Nodes are compared by `equals`. Two nodes may be connected by several
-edges with different labels. The collections a graph returns are unmodifiable snapshots.
+edges with different labels, and a node may have an edge to itself. Nodes and edges keep the order
+in which they were added. The collections a graph returns are unmodifiable snapshots, so a graph
+may change while one of them is in use.
 
 The module is null-marked: nothing is `null` unless declared `@Nullable`. Edge labels may be
 `null` where the label type admits it, e.g. in a graph without labels, `Graph<T, @Nullable Void>`.
+Methods which look a node up, such as `contains` or `unlink`, accept `null` and find nothing.
 
 ## Building graphs
 
@@ -44,8 +68,9 @@ var g = Graph.<String, Integer>directed()
         .immutable();
 ```
 
-Graphs can also be built from nodes and a function returning each node's direct successors.
-An optional second function computes each edge's label from its two ends:
+Graphs can also be grown from a function returning each node's direct successors. `addAll` takes
+the nodes up front, `discover` starts from roots and follows the successors; an optional second
+function computes each edge's label from its two ends:
 
 ```java
 Map<String, List<String>> deps = Map.of("app", List.of("lib", "core"), "lib", List.of("core"));
@@ -57,11 +82,8 @@ Graph.<String, Void>directed()
 Graph.<String, Void>directed()
         .discover(List.of("app"), deps::get);               // start from roots, follow successors
 
-Graph.<Integer, Integer>directed()                          // label computed from both ends
-        .addAll(List.of(1, 2, 3, 4), n -> n < 3 ? List.of(2 * n) : List.of(), (from, to) -> to - from);
-
-Graph.<String, Void>undirected()                            // also undirected
-        .addAll(nodes, neighbours);
+Graph.<Integer, Integer>directed()                          // labels computed from both ends
+        .discover(List.of(1), n -> n < 8 ? List.of(2 * n) : null, (from, to) -> to - from);
 
 Graph.<String, Integer>directed()                           // or plain nodes and edges
         .addAll(List.of("a", "b"), List.of(new Graph.Edge<>("a", "b", 1)));
@@ -69,7 +91,7 @@ Graph.<String, Integer>directed()                           // or plain nodes an
 
 The most general way is `unfold`: start from roots with a single function returning each node's
 outgoing edges, label and successor together. `discover` is `unfold` with labels computed from both
-ends; see also the JSON example below:
+ends:
 
 ```java
 // a finite automaton, edges labeled with the input that leads to the next state
@@ -101,17 +123,19 @@ roads.shortestPath("A", "C");                                    // fewest edges
 ```
 
 `Weights` has ready-made instances for `int`, `long`, `double`, `BigDecimal` and `Duration`;
-`Weights.of(...)` makes any other.
+`Weights.of(...)` makes any other. Negative weights are rejected.
 
 ## Algorithms
 
-Besides successors, predecessors, sources and sinks (and `source()` and `sink()`, the only
-one if there is exactly one), and the edges between two nodes whatever their label
-(`edgesBetween`, `isLinked`), a graph offers:
+Besides successors and predecessors, sources and sinks (and `source()` and `sink()`, the only one
+if there is exactly one), and the edges between two nodes whatever their label (`edgesBetween`,
+`isLinked`), a graph offers:
 
-* reachability (`reachableFrom`, `reaching`), induced subgraphs, and connected components;
-* cycle detection and topological order;
-* all simple paths between two nodes, and the shortest path by edge count or by weight;
+* reachability (`reachableFrom`, `reaching`), induced subgraphs (`subgraph`, `subgraphFrom`,
+  `subgraphTo`), and connected components (`subgraphs`);
+* cycle detection (`hasCycles`) and topological order (`topologicalOrder`);
+* all simple paths between two nodes (`paths`), and the shortest path by edge count or by weight
+  (`shortestPath`);
 * `transpose()`, which reverses every edge and keeps its label: sources become sinks, and
   `deps.transpose().reachableFrom("core")` finds everything that depends on `core`;
 * `transitiveClosure()`, an unlabeled edge for every pair of nodes connected by a route:
@@ -146,7 +170,8 @@ graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependenci
 ## Path patterns
 
 A path pattern is a regular expression over edges. `find` returns the nodes where a matching route
-ends, nearer ones first; cycles are fine.
+ends, nearer ones first. Cycles are fine: the search visits each node at most once per position in
+the pattern.
 
 ```java
 var org = Graph.<String, String>directed()
@@ -165,21 +190,24 @@ org.find(List.of("bob", "cid"), "-[]->");         // [cid, dev]: one step along 
 | `x y`, `x \| y`, `(x)` | `x` then `y`; `x` or `y`; a group |
 | `x*`, `x+`, `x?`, `x{n}`, `x{n,}`, `x{n,m}` | repetitions, as in regular expressions |
 
-What a label means is up to a `LabelSyntax`, which turns the text in the brackets into a predicate on
-labels. `Graph.find` compares the text with the labels' `toString()`, which suits strings and enums.
-For other labels, compile a pattern with one of these, and `?` placeholders for anything else; a
-compiled pattern can be reused on any graph:
+What a label means is up to a `LabelSyntax`, which turns the text in the brackets into a predicate
+on labels. `Graph.find` compares the text with the labels' `toString()`, which suits strings and
+enums. For other labels, compile a pattern with one of these; a compiled pattern can be reused on
+any graph:
 
 * `LabelSyntax.parsed(text -> label)`: the text is parsed into a label, compared with `equals`;
 * `LabelSyntax.names(label -> name)`: the text is compared with a name of each label;
 * `LabelSyntax.predicates(text -> predicate)`, or any lambda: a syntax of one's own, e.g. `[km < 40]`.
 
 ```java
-record Road(String name, int km) {}
+record Leg(String road, int km) {}
 
-var byName = LabelSyntax.names(Road::name);
-PathPattern.compile("-[A1|A7]->*", byName).find(roads, "A");            // along the A1 and the A7
-PathPattern.compile("-[?]->+", byName, road -> road.km() < 40).find(roads, "A");  // in hops under 40 km
+var legs = Graph.<String, Leg>directed()
+        .link("A", "B", new Leg("A1", 30)).link("B", "C", new Leg("A7", 50)).link("C", "D", new Leg("B2", 10));
+
+var byRoad = LabelSyntax.names(Leg::road);
+PathPattern.compile("-[A1|A7]->*", byRoad).find(legs, "A");                    // [A, B, C]: along the A1 and the A7
+PathPattern.compile("-[?]->+", byRoad, leg -> leg.km() < 40).find(legs, "A");  // [B]: in legs under 40 km
 ```
 
 A syntax which fails on a label's text, e.g. by a parse error, makes `compile` fail with a
@@ -198,15 +226,15 @@ above.find(org, "dev");                               // [cid, bob, ann]
 
 PathPattern.<String>builder()
         .group(g -> g.backward("manages"::equals).or().forward("mentors"::equals)).oneOrMore()
-        .then(PathPattern.compile("-[]->?", byName))  // a compiled pattern as part of a built one
+        .then(PathPattern.compile("-[]->?", LabelSyntax.names(String::valueOf)))   // a compiled part
         .build();                                     // (<-[?]- | -[?]->)+ -[]->?
 ```
 
 ## Example: JSON
 
 With `unfold`, a JSON document becomes a tree with one node per position and edges labeled by
-member name or index. Nodes compare by identity, so equal values at different positions stay apart.
-Here with the [Greyson](https://github.com/ralfspoeth/greyson) parser:
+member name or index. Nodes compare by identity, so equal values at different positions stay
+apart. Here with the [Greyson](https://github.com/ralfspoeth/greyson) parser:
 
 ```java
 sealed interface Step {
@@ -240,20 +268,6 @@ g.shortestPath(root, node).orElseThrow().labels();    // the steps from the root
 g.layers();                                           // the document level by level
 ```
 
-The tests contain `JsonTree`, a version for any parser given just how to get an array's elements and
-an object's members (see `src/test/java/io/github/ralfspoeth/graph/json`), run there with Greyson,
-Jackson 3 and Gson:
-
-```java
-JsonTree.of(jsonMapper.readTree(text),                      // Jackson
-        n -> n.isArray() ? n : null,
-        n -> n.isObject() ? n.properties() : null);
-
-JsonTree.of(JsonParser.parseString(text),                   // Gson
-        e -> e.isJsonArray() ? e.getAsJsonArray() : null,
-        e -> e.isJsonObject() ? e.getAsJsonObject().entrySet() : null);
-```
-
 With a label syntax for steps, `member: 'name'` and `index: 5`, path patterns work like a small
 JSONPath:
 
@@ -267,12 +281,43 @@ LabelSyntax<Step> steps = text -> {
         default -> throw new IllegalArgumentException("expected member: 'name' or index: n");
     };
 };
-var root = g.source().orElseThrow();
 PathPattern.compile("-[member: 'deps']-> -[index: *]-> -[member: 'name']->", steps).find(g, root);
 PathPattern.compile("-[member: *|index: *]->* -[member: name]->", steps).find(g, root);  // $..name
 ```
 
+The tests contain `JsonTree`, the same for any parser given just how to get an array's elements and
+an object's members, run with Greyson, Jackson 3 and Gson
+(see [`src/test/java/io/github/ralfspoeth/graph/json`](src/test/java/io/github/ralfspoeth/graph/json)).
 JSON is an example here, not part of the library, which has no JSON dependency.
+
+## Compared with Guava's `common.graph`
+
+[Guava's graph library](https://github.com/google/guava/wiki/GraphsExplained) is the best-known
+graph API for Java. The two differ mostly in how many graph types they have and in how much they
+compute:
+
+| | Guava `common.graph` | this library |
+|---|---|---|
+| Graph types | three: `Graph<N>` (edges without data), `ValueGraph<N, V>` (one value per pair of nodes), `Network<N, E>` (edges as unique objects) | one: `Graph<T, L>`, edges labeled with any type |
+| Several edges between two nodes | in a `Network` only | yes, with different labels |
+| Edges from a node to itself | off by default; `allowsSelfLoops(true)` | always allowed |
+| Order of nodes and edges | configurable (`ElementOrder`) | the order in which they were added |
+| Returned collections | live views, which follow later changes | unmodifiable snapshots |
+| Mutable and immutable | `MutableGraph` etc., `ImmutableGraph.copyOf` | `MutableGraph` and `ImmutableGraph`, `mutable()`, `immutable()` |
+| Traversals | `Traverser`: lazy `Iterable`s, for graphs or trees, over a `SuccessorsFunction` | `Traversal`: lazy `Stream`s, for graphs or trees, over a successor function |
+| Building from a successor function | — | `addAll`, `discover`, `unfold` |
+| Cycles, reachability, induced subgraphs, transpose, transitive closure | yes | yes |
+| Topological order, layers, connected components | — | yes |
+| Paths, shortest paths | — | all simple paths; fewest edges; by weight of any type |
+| Queries | — | path patterns: `-[manages]->+` |
+| `null` | not allowed for nodes, edges or values | not allowed for nodes; allowed for labels where their type admits it |
+| Java | 8 and later | 25 and later |
+| Dependencies | part of Guava | none at run time |
+
+Guava keeps its graph algorithms to a minimum by design and leaves them to other libraries; it is
+mature, widely used, and the right choice where Guava is used already or where its live views,
+element orders or `Network`s with unique edge objects are needed. This library is young, and
+aims for a single small type with the common algorithms built in.
 
 ## License
 
