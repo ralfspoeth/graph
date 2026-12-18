@@ -4,6 +4,7 @@ import io.github.ralfspoeth.graph.Graph.Edge;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.regex.PatternSyntaxException;
 
@@ -60,8 +61,9 @@ import static java.util.Objects.requireNonNull;
  * either way are the same.
  * </p>
  * <p>
- * A compiled pattern is immutable, and safe for use by several threads if its
- * name function and predicates are.
+ * A pattern is immutable, and safe for use by several threads if its predicates
+ * are. Instead of compiling text, a pattern may also be built from predicates
+ * with a {@link #builder()}.
  * </p>
  *
  * @param <L> the type of the edge labels the pattern understands
@@ -69,6 +71,7 @@ import static java.util.Objects.requireNonNull;
 public final class PathPattern<L extends @Nullable Object> {
 
     private final String pattern;
+    private final Ast<L> ast;
     private final List<List<Integer>> epsilon;
     private final List<List<Move<L>>> moves;
     private final int start;
@@ -76,7 +79,8 @@ public final class PathPattern<L extends @Nullable Object> {
 
     private PathPattern(String pattern, Ast<L> ast) {
         this.pattern = pattern;
-        var b = new Builder<L>();
+        this.ast = ast;
+        var b = new Automaton<L>();
         this.start = b.newState();
         this.accept = b.newState();
         b.build(ast, start, accept);
@@ -180,11 +184,267 @@ public final class PathPattern<L extends @Nullable Object> {
     }
 
     /**
-     * @return the pattern this was compiled from
+     * The pattern as text: the text it was compiled from, or for a pattern
+     * built with a {@link Builder}, the equivalent text with {@code ?} for each
+     * predicate.
+     *
+     * @return the pattern as text
      */
     @Override
     public String toString() {
         return pattern;
+    }
+
+    /**
+     * Starts building a pattern from predicates on labels, without any text to parse.
+     * {@snippet :
+     * // the names of all dependencies: -[?]-> -[]-> -[?]->
+     * PathPattern<Step> depNames = PathPattern.<Step>builder()
+     *         .forward(Predicate.isEqual(new Member("deps")))
+     *         .forward()
+     *         .forward(Predicate.isEqual(new Member("name")))
+     *         .build();
+     *
+     * // everyone above dev: dev's mentor, then managers: <-[?]- (<-[?]-)*
+     * PathPattern<String> above = PathPattern.<String>builder()
+     *         .backward("mentors"::equals)
+     *         .backward("manages"::equals).zeroOrMore()
+     *         .build();
+     * }
+     *
+     * @param <L> the type of the edge labels
+     * @return a new, empty builder
+     */
+    public static <L extends @Nullable Object> Builder<L> builder() {
+        return new Builder<>();
+    }
+
+    /**
+     * Builds a {@link PathPattern} step by step, like writing one as text from left
+     * to right: each method appends to the pattern, a repetition applies to what was
+     * appended last, and {@link #or()} starts another alternative. A builder may be
+     * reused; {@link #build()} takes a snapshot.
+     *
+     * @param <L> the type of the edge labels
+     */
+    public static final class Builder<L extends @Nullable Object> {
+
+        private final List<List<Ast<L>>> alternatives = new ArrayList<>(List.of(new ArrayList<>()));
+
+        private Builder() {}
+
+        private List<Ast<L>> current() {
+            return alternatives.getLast();
+        }
+
+        private Builder<L> step(Direction direction, Predicate<? super L> label) {
+            current().add(new Ast.Step<>(direction, requireNonNull(label, "label"), label == ANY ? "" : "?"));
+            return this;
+        }
+
+        /**
+         * Appends an edge followed forwards, {@code -[?]->}.
+         *
+         * @param label the predicate the edge's label must satisfy; e.g.
+         *              {@link Predicate#isEqual(Object)} for a given label
+         * @return this builder
+         */
+        public Builder<L> forward(Predicate<? super L> label) {
+            return step(Direction.FORWARD, label);
+        }
+
+        /**
+         * Appends an edge with any label followed forwards, {@code -[]->}.
+         *
+         * @return this builder
+         */
+        public Builder<L> forward() {
+            return step(Direction.FORWARD, ANY);
+        }
+
+        /**
+         * Appends an edge followed backwards, from its end to its start, {@code <-[?]-}.
+         *
+         * @param label the predicate the edge's label must satisfy
+         * @return this builder
+         */
+        public Builder<L> backward(Predicate<? super L> label) {
+            return step(Direction.BACKWARD, label);
+        }
+
+        /**
+         * Appends an edge with any label followed backwards, {@code <-[]-}.
+         *
+         * @return this builder
+         */
+        public Builder<L> backward() {
+            return step(Direction.BACKWARD, ANY);
+        }
+
+        /**
+         * Appends an edge followed either way, {@code -[?]-}.
+         *
+         * @param label the predicate the edge's label must satisfy
+         * @return this builder
+         */
+        public Builder<L> either(Predicate<? super L> label) {
+            return step(Direction.EITHER, label);
+        }
+
+        /**
+         * Appends an edge with any label followed either way, {@code -[]-}.
+         *
+         * @return this builder
+         */
+        public Builder<L> either() {
+            return step(Direction.EITHER, ANY);
+        }
+
+        /**
+         * Appends a group, {@code ( ... )}, built by the given function on a fresh
+         * builder; a repetition after it applies to the whole group.
+         * {@snippet :
+         * builder.group(g -> g.backward(manages).or().forward(mentors)).oneOrMore();  // (<-[?]- | -[?]->)+
+         * }
+         *
+         * @param group builds the group
+         * @return this builder
+         */
+        public Builder<L> group(Consumer<? super Builder<L>> group) {
+            var inner = new Builder<L>();
+            group.accept(inner);
+            current().add(inner.ast());
+            return this;
+        }
+
+        /**
+         * Appends another pattern as a group, e.g. one compiled from text.
+         *
+         * @param pattern the pattern
+         * @return this builder
+         */
+        public Builder<L> then(PathPattern<L> pattern) {
+            current().add(pattern.ast);
+            return this;
+        }
+
+        /**
+         * Starts another alternative, {@code |}: the pattern matches what was
+         * appended before or what is appended after.
+         *
+         * @return this builder
+         */
+        public Builder<L> or() {
+            alternatives.add(new ArrayList<>());
+            return this;
+        }
+
+        /**
+         * Repeats what was appended last, {@code {min,max}}.
+         *
+         * @param min the least number of times
+         * @param max the greatest number of times, at least {@code min}
+         * @return this builder
+         * @throws IllegalArgumentException if {@code min < 0} or {@code max < min}
+         * @throws IllegalStateException    if nothing was appended to the current alternative
+         */
+        public Builder<L> repeat(int min, int max) {
+            if (min < 0 || max < min) throw new IllegalArgumentException("repeat(" + min + ", " + max + ")");
+            return quantify(min, max);
+        }
+
+        /**
+         * Repeats what was appended last at least {@code min} times, {@code {min,}}.
+         *
+         * @param min the least number of times
+         * @return this builder
+         * @throws IllegalArgumentException if {@code min < 0}
+         * @throws IllegalStateException    if nothing was appended to the current alternative
+         */
+        public Builder<L> atLeast(int min) {
+            if (min < 0) throw new IllegalArgumentException("atLeast(" + min + ")");
+            return quantify(min, -1);
+        }
+
+        /**
+         * Repeats what was appended last any number of times, {@code *}.
+         *
+         * @return this builder
+         * @throws IllegalStateException if nothing was appended to the current alternative
+         */
+        public Builder<L> zeroOrMore() {
+            return quantify(0, -1);
+        }
+
+        /**
+         * Repeats what was appended last at least once, {@code +}.
+         *
+         * @return this builder
+         * @throws IllegalStateException if nothing was appended to the current alternative
+         */
+        public Builder<L> oneOrMore() {
+            return quantify(1, -1);
+        }
+
+        /**
+         * Makes what was appended last optional, {@code ?}.
+         *
+         * @return this builder
+         * @throws IllegalStateException if nothing was appended to the current alternative
+         */
+        public Builder<L> optional() {
+            return quantify(0, 1);
+        }
+
+        private Builder<L> quantify(int min, int max) {
+            var items = current();
+            if (items.isEmpty()) throw new IllegalStateException("nothing to repeat");
+            items.add(new Ast.Repeat<>(items.removeLast(), min, max));
+            return this;
+        }
+
+        private Ast<L> ast() {
+            var options = alternatives.stream()
+                    .map(items -> items.size() == 1 ? items.getFirst() : new Ast.Sequence<>(List.copyOf(items)))
+                    .toList();
+            return options.size() == 1 ? options.getFirst() : new Ast.Choice<>(options);
+        }
+
+        /**
+         * @return the pattern built so far
+         */
+        public PathPattern<L> build() {
+            var ast = ast();
+            return new PathPattern<>(text(ast), ast);
+        }
+    }
+
+    /** the predicate for any label; also tells {@link #text} to write {@code []} */
+    private static final Predicate<Object> ANY = _ -> true;
+
+    /** writes a pattern as text */
+    private static String text(Ast<?> ast) {
+        return switch (ast) {
+            case Ast.Step<?> s -> switch (s.direction()) {
+                case FORWARD -> "-[" + s.text() + "]->";
+                case BACKWARD -> "<-[" + s.text() + "]-";
+                case EITHER -> "-[" + s.text() + "]-";
+            };
+            case Ast.Sequence<?> s -> String.join(" ", s.items().stream()
+                    .map(i -> i instanceof Ast.Choice<?> ? "(" + text(i) + ")" : text(i)).toList());
+            case Ast.Choice<?> c -> String.join(" | ", c.options().stream().map(PathPattern::text).toList());
+            case Ast.Repeat<?> r -> {
+                var inner = r.item() instanceof Ast.Step<?> ? text(r.item()) : "(" + text(r.item()) + ")";
+                yield inner + switch (r.min() + "," + r.max()) {
+                    case "0,-1" -> "*";
+                    case "1,-1" -> "+";
+                    case "0,1" -> "?";
+                    default -> r.max() < 0 ? "{" + r.min() + ",}"
+                            : r.min() == r.max() ? "{" + r.min() + "}"
+                            : "{" + r.min() + "," + r.max() + "}";
+                };
+            }
+        };
     }
 
     // the automaton
@@ -196,7 +456,9 @@ public final class PathPattern<L extends @Nullable Object> {
 
     /** the parsed pattern */
     private sealed interface Ast<L extends @Nullable Object> {
-        record Step<L extends @Nullable Object>(Direction direction, Predicate<? super L> label) implements Ast<L> {}
+        /** {@code text}: how the label was written; empty for any label */
+        record Step<L extends @Nullable Object>(Direction direction, Predicate<? super L> label, String text)
+                implements Ast<L> {}
 
         record Sequence<L extends @Nullable Object>(List<Ast<L>> items) implements Ast<L> {}
 
@@ -207,7 +469,7 @@ public final class PathPattern<L extends @Nullable Object> {
     }
 
     /** Thompson's construction: each part of the pattern becomes states between {@code from} and {@code to} */
-    private static final class Builder<L extends @Nullable Object> {
+    private static final class Automaton<L extends @Nullable Object> {
         final List<List<Integer>> epsilon = new ArrayList<>();
         final List<List<Move<L>>> moves = new ArrayList<>();
 
@@ -307,16 +569,20 @@ public final class PathPattern<L extends @Nullable Object> {
                 return inner;
             }
             if (accept("<-[")) {
+                int begin = pos;
                 var label = labels();
+                var text = src.substring(begin, pos).strip();
                 expect("]-");
-                return new Ast.Step<>(Direction.BACKWARD, label);
+                return new Ast.Step<>(Direction.BACKWARD, label, text);
             }
             if (accept("-[")) {
+                int begin = pos;
                 var label = labels();
+                var text = src.substring(begin, pos).strip();
                 expect("]-");
                 var direction = src.startsWith(">", pos) ? Direction.FORWARD : Direction.EITHER;
                 if (direction == Direction.FORWARD) pos++;
-                return new Ast.Step<>(direction, label);
+                return new Ast.Step<>(direction, label, text);
             }
             throw error("expected an edge such as -[a]->, <-[a]- or -[a]-, or '('");
         }
@@ -356,7 +622,7 @@ public final class PathPattern<L extends @Nullable Object> {
         /** the inside of {@code [...]}: nothing for any label, or alternatives separated by {@code |} */
         private Predicate<? super L> labels() {
             skipBlanks();
-            if (src.startsWith("]", pos)) return _ -> true;
+            if (src.startsWith("]", pos)) return ANY;
             var options = new ArrayList<Predicate<? super L>>();
             do options.add(label()); while (accept("|"));
             if (options.size() == 1) return options.getFirst();

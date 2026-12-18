@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -195,6 +196,27 @@ class JsonTreeTest {
         var names = PathPattern.compile("<-[member: version]- -[member: name]->", STEPS).find(g, versions);
         assertEquals(Set.of(Basic.of("graph"), Basic.of("basix"), Basic.of("junit")),
                 Set.copyOf(names.stream().map(JsonNode::value).toList()));
+    }
+
+    @Test
+    void pathPatternsBuiltWithoutText() {
+        var g = graph(PROJECT);
+        var depNames = PathPattern.<Step>builder()
+                .forward(Predicate.isEqual(new Member("deps")))
+                .forward(Index.class::isInstance)
+                .forward(Predicate.isEqual(new Member("name")))
+                .build();
+        assertEquals(List.of(Basic.of("basix"), Basic.of("junit")),
+                depNames.find(g, root(g)).stream().map(JsonNode::value).toList());
+        assertEquals(find(g, "-[member: 'deps']-> -[index: *]-> -[member: 'name']->"),
+                depNames.find(g, root(g)).stream().map(JsonNode::value).toList());
+
+        var allNames = PathPattern.<Step>builder()      // $..name
+                .forward().zeroOrMore()
+                .forward(Predicate.isEqual(new Member("name")))
+                .build();
+        assertEquals(List.of(Basic.of("graph"), Basic.of("basix"), Basic.of("junit")),
+                allNames.find(g, root(g)).stream().map(JsonNode::value).toList());
     }
 
     @Test

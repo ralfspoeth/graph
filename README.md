@@ -185,6 +185,23 @@ PathPattern.compile("-[?]->+", byName, road -> road.km() < 40).find(roads, "A");
 A syntax which fails on a label's text, e.g. by a parse error, makes `compile` fail with a
 `PatternSyntaxException` pointing at the label.
 
+Patterns can also be built without text, from predicates on labels. Each method appends to the
+pattern, a repetition applies to what was appended last, `or()` starts another alternative, and
+`group` makes a group; `toString()` gives the equivalent text with `?` for each predicate:
+
+```java
+var above = PathPattern.<String>builder()
+        .backward("mentors"::equals)
+        .backward("manages"::equals).zeroOrMore()
+        .build();                                     // <-[?]- <-[?]-*
+above.find(org, "dev");                               // [cid, bob, ann]
+
+PathPattern.<String>builder()
+        .group(g -> g.backward("manages"::equals).or().forward("mentors"::equals)).oneOrMore()
+        .then(PathPattern.compile("-[]->?", byName))  // a compiled pattern as part of a built one
+        .build();                                     // (<-[?]- | -[?]->)+ -[]->?
+```
+
 ## Example: JSON
 
 With `unfold`, a JSON document becomes a tree with one node per position and edges labeled by
