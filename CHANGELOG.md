@@ -14,9 +14,16 @@ changes are listed here under *Changed* or *Removed*.
 - `PathPattern` and `LabelSyntax` moved to the new package `io.github.ralfspoeth.graph.query`.
   The graphs in `io.github.ralfspoeth.graph` no longer refer to the query language; the
   dependency runs one way only.
+- `PathPattern<L>` became `PathPattern<T, L>`, and its `Builder<L>` became `Builder<T, L>`: a
+  pattern now knows the type of the nodes, for its node conditions. Write
+  `PathPattern.<T, L>builder()` where it was `PathPattern.<L>builder()`; compiled patterns
+  take any node type.
 
 ### Added
 
+- Node conditions in path patterns: `(n)` and `(n|m)` in text, comparing with the nodes'
+  `toString()`, and `Builder.node(predicate)`. A condition consumes no edge: `(ann) -[manages]->+`
+  starts at `ann` only, `-[]->+ (dev)` ends at `dev` only.
 - `Matcher<T, L>`, from `PathPattern.matcher(graph)`: the nodes, edges, subgraph and shortest
   paths of the routes matching a pattern, and whether a given path matches it.
 - `PathPattern.compile(String pattern)`, which compares the labels in the pattern with the edge

@@ -164,7 +164,7 @@ class MatcherTest {
     void typedByTheGraph() {
         record Rel(String kind) {}
         var g = Graph.<String, Rel>directed().link("a", "b", new Rel("x"));
-        PathPattern<Object> any = PathPattern.compile("-[]->");
+        PathPattern<Object, Object> any = PathPattern.compile("-[]->");
         Matcher<String, Rel> m = any.matcher(g);
         Set<Edge<String, Rel>> edges = m.edges("a");
         assertEquals(Set.of(new Edge<>("a", "b", new Rel("x"))), edges);

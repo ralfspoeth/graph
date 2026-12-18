@@ -201,7 +201,7 @@ class JsonTreeTest {
     @Test
     void pathPatternsBuiltWithoutText() {
         var g = graph(PROJECT);
-        var depNames = PathPattern.<Step>builder()
+        var depNames = PathPattern.<JsonNode, Step>builder()
                 .forward(Predicate.isEqual(new Member("deps")))
                 .forward(Index.class::isInstance)
                 .forward(Predicate.isEqual(new Member("name")))
@@ -211,7 +211,7 @@ class JsonTreeTest {
         assertEquals(find(g, "-[member: 'deps']-> -[index: *]-> -[member: 'name']->"),
                 depNames.find(g, root(g)).stream().map(JsonNode::value).toList());
 
-        var allNames = PathPattern.<Step>builder()      // $..name
+        var allNames = PathPattern.<JsonNode, Step>builder()      // $..name
                 .forward().zeroOrMore()
                 .forward(Predicate.isEqual(new Member("name")))
                 .build();

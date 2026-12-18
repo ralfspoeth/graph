@@ -49,8 +49,8 @@ for the nullness annotations, which is not needed at run time.
 
 In the package `io.github.ralfspoeth.graph.query`:
 
-* `PathPattern<L>` and `LabelSyntax<L>`: compiled patterns of routes through a graph, such as
-  `-[manages]->+`, and how the labels in them are written; `Matcher<T, L>`, a pattern applied to
+* `PathPattern<T, L>` and `LabelSyntax<L>`: compiled patterns of routes through a graph, such as
+  `-[manages]->+ (dev)`, and how the labels in them are written; `Matcher<T, L>`, a pattern applied to
   a graph, for the nodes, edges and paths of the matches. The query package uses the graphs;
   the graphs know nothing of it.
 
@@ -179,7 +179,7 @@ graph.traversal().depthFirstPostOrder("app");    // [core, lib, app]: dependenci
 ## Path patterns
 
 A path pattern, in the package `io.github.ralfspoeth.graph.query`, is a regular expression over
-edges. Like a `java.util.regex.Pattern`, it is compiled once and can then be used on any number of
+edges, with conditions on the nodes in between. Like a `java.util.regex.Pattern`, it is compiled once and can then be used on any number of
 graphs. `find` returns the nodes where a matching route ends, nearer ones first. Cycles are fine:
 the search visits each node at most once per position in the pattern.
 
@@ -190,6 +190,8 @@ var org = Graph.<String, String>directed()
 PathPattern.compile("-[manages]->+").find(org, "ann");               // [bob, cid]: everyone ann manages
 PathPattern.compile("<-[mentors]- <-[manages]-*").find(org, "dev");  // [cid, bob, ann]: dev's mentor and their managers
 PathPattern.compile("-[]->").find(org, List.of("bob", "cid"));       // [cid, dev]: one step along any edge
+PathPattern.compile("-[]->+ (dev)").find(org, "ann");                // [dev]: if ann leads to dev at all
+PathPattern.compile("(ann|bob) -[manages]->").find(org, org.nodes());  // [bob, cid]: whom ann or bob manage
 ```
 
 | Pattern | Matches |
@@ -197,8 +199,14 @@ PathPattern.compile("-[]->").find(org, List.of("bob", "cid"));       // [cid, de
 | `-[a]->`, `<-[a]-`, `-[a]-` | an edge labeled `a`: forwards, backwards, either way |
 | `-[]->`, `-[a\|b]->`, `-['a\|b']->` | any label; `a` or `b`; quotes for text with `]` or `\|` |
 | `-[?]->` | a label satisfying the next predicate given to `compile` |
+| `(n)`, `(n\|m)` | no edge, but the node reached so far is named `n`, or `n` or `m` |
 | `x y`, `x \| y`, `(x)` | `x` then `y`; `x` or `y`; a group |
 | `x*`, `x+`, `x?`, `x{n}`, `x{n,}`, `x{n,m}` | repetitions, as in regular expressions |
+
+Parentheses hold a group if what's inside starts with an edge, `(` or `|`, or is empty, and a node
+condition otherwise. A node condition consumes no edge: at the start it selects start nodes, at the
+end end nodes, in between the nodes passed through. In text, a node's name is its `toString()`;
+other conditions are predicates, given to a builder (below).
 
 What a label means is up to a `LabelSyntax`, which turns the text in the brackets into a predicate
 on labels. `PathPattern.compile(pattern)` compares the text with the labels' `toString()`, which
@@ -234,18 +242,24 @@ m.paths("ann");          // [ann -> bob -> cid -> dev]: one shortest matching pa
 m.matches(path);         // whether a given path matches the whole pattern
 ```
 
-Patterns can also be built without text, from predicates on labels. Each method appends to the
+Patterns can also be built without text, from predicates on labels and nodes. Each method appends to the
 pattern, a repetition applies to what was appended last, `or()` starts another alternative, and
 `group` makes a group; `toString()` gives the equivalent text with `?` for each predicate:
 
 ```java
-var above = PathPattern.<String>builder()
+var above = PathPattern.<String, String>builder()
         .backward("mentors"::equals)
         .backward("manages"::equals).zeroOrMore()
         .build();                                     // <-[?]- <-[?]-*
 above.find(org, "dev");                               // [cid, bob, ann]
 
-PathPattern.<String>builder()
+var managedBy3 = PathPattern.<String, String>builder()
+        .forward("manages"::equals).oneOrMore()
+        .node(name -> name.length() == 3)             // a condition on the node reached
+        .forward("manages"::equals)
+        .build();                                     // -[?]->+ (?) -[?]->
+
+PathPattern.<String, String>builder()
         .group(g -> g.backward("manages"::equals).or().forward("mentors"::equals)).oneOrMore()
         .then(PathPattern.compile("-[]->?"))          // a compiled pattern as a part
         .build();                                     // (<-[?]- | -[?]->)+ -[]->?
@@ -354,10 +368,11 @@ of a given shape lead. In their meaning they are closer to
 | `-[manages]->+`, `*`, `{2,3}` | `-[:MANAGES]->+`, `*`, `{2,3}` |
 | `(-[a]-> -[b]->)+` | `(()-[:A]->()-[:B]->())+` |
 | `-[a]-> \| -[b]->` | `UNION` of two queries |
+| `(ann) -[manages]->`, `.node(p -> p.age() > 40)` | `(:Person {name: 'ann'})-[:MANAGES]->`, `(p WHERE p.age > 40)` |
 | `-[?]->` with a Java predicate | `WHERE`, or a `$parameter` |
 | `PathPattern.compile("-[manages]->+").find(org, "ann")` | `MATCH (:Person {name: 'ann'})-[:MANAGES]->+(x) RETURN DISTINCT x` |
 
-Cypher has much that path patterns don't: conditions on nodes within a pattern, variables for the
+Cypher has much that path patterns don't: labels and properties on nodes, variables for the
 nodes and edges in between, several patterns joined in one query, results as rows with aggregation
 and ordering, path selectors such as `ALL SHORTEST`, changing data, and a database with indexes
 and a query planner.

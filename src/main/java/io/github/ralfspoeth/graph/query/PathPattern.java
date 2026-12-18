@@ -12,7 +12,7 @@ import static java.util.Objects.requireNonNull;
 
 /**
  * A compiled pattern of routes through a graph: a regular expression over edges,
- * in the spirit of {@link java.util.regex.Pattern}. Compile it once and
+ * and conditions on the nodes in between, in the spirit of {@link java.util.regex.Pattern}. Compile it once and
  * {@linkplain #find(Graph, Object) find} the nodes it leads to from any start node
  * in any graph whose labels it understands.
  * {@snippet :
@@ -33,6 +33,8 @@ import static java.util.Objects.requireNonNull;
  * <tr><td>{@code -[a|b]->}</td><td>an edge labeled {@code a} or {@code b}</td></tr>
  * <tr><td>{@code -[?]->}</td><td>an edge whose label satisfies the next of the predicates given to {@link #compile}</td></tr>
  * <tr><td>{@code -['a|b']->}</td><td>text in single quotes may contain {@code ]} and {@code |}; {@code ''} stands for {@code '}</td></tr>
+ * <tr><td>{@code (n)}</td><td>no edge, but a condition on the node reached so far: its {@code toString()} is {@code n}</td></tr>
+ * <tr><td>{@code (n|m)}</td><td>the node is named {@code n} or {@code m}; quotes as in labels, e.g. {@code ('a b')}</td></tr>
  * <tr><td><i>x y</i></td><td><i>x</i>, then <i>y</i> from where <i>x</i> ended</td></tr>
  * <tr><td><i>x</i> {@code |} <i>y</i></td><td><i>x</i> or <i>y</i></td></tr>
  * <tr><td>{@code (}<i>x</i>{@code )}</td><td><i>x</i>, as a group</td></tr>
@@ -42,6 +44,14 @@ import static java.util.Objects.requireNonNull;
  * <p>
  * Blanks between the parts of a pattern are ignored. The empty pattern matches the
  * start nodes themselves.
+ * </p>
+ * <p>
+ * Parentheses hold a group if what is inside starts with an edge, {@code (} or
+ * {@code |}, or is empty; otherwise they hold a node condition. A node condition
+ * consumes no edge: {@code (ann) -[manages]->+} starts only at {@code ann},
+ * {@code -[]->+ (dev)} ends only at {@code dev}, and
+ * {@code -[manages]-> (bob|cid) -[manages]->} passes through {@code bob} or {@code cid}.
+ * Conditions other than names, written as predicates on the nodes, come with a {@link #builder()}.
  * </p>
  * <p>
  * What a label such as {@code a} means is up to the {@link LabelSyntax} given to
@@ -66,26 +76,29 @@ import static java.util.Objects.requireNonNull;
  * with a {@link #builder()}.
  * </p>
  *
+ * @param <T> the type of the nodes the pattern understands
  * @param <L> the type of the edge labels the pattern understands
  */
-public final class PathPattern<L extends @Nullable Object> {
+public final class PathPattern<T, L extends @Nullable Object> {
 
     private final String pattern;
-    private final Ast<L> ast;
+    private final Ast<T, L> ast;
     // the automaton, read by Matcher
     final List<List<Integer>> epsilon;
+    final List<List<Check<T>>> checks;
     final List<List<Move<L>>> moves;
     final int start;
     final int accept;
 
-    private PathPattern(String pattern, Ast<L> ast) {
+    private PathPattern(String pattern, Ast<T, L> ast) {
         this.pattern = pattern;
         this.ast = ast;
-        var b = new Automaton<L>();
+        var b = new Automaton<T, L>();
         this.start = b.newState();
         this.accept = b.newState();
         b.build(ast, start, accept);
         this.epsilon = b.epsilon.stream().map(List::copyOf).toList();
+        this.checks = b.checks.stream().map(List::copyOf).toList();
         this.moves = b.moves.stream().map(List::copyOf).toList();
     }
 
@@ -93,29 +106,34 @@ public final class PathPattern<L extends @Nullable Object> {
      * Compiles a pattern whose labels are written as the edge labels' {@code toString()},
      * see {@link LabelSyntax#names}; this suits labels such as strings and enums.
      * The pattern understands any label type, so it applies to any graph.
+     * Node conditions, as in all compiled patterns, compare with the nodes' {@code toString()}.
      * {@snippet :
      * var org = Graph.<String, String>directed()
      *         .link("ann", "bob", "manages").link("bob", "cid", "manages").link("cid", "dev", "mentors");
      * PathPattern.compile("-[manages]->+").find(org, "ann");               // [bob, cid]
      * PathPattern.compile("<-[mentors]- <-[manages]-*").find(org, "dev");  // [cid, bob, ann]
+     * PathPattern.compile("-[manages]->+ (cid)").find(org, "ann");         // [cid]
      * }
      *
      * @param pattern the pattern, see the syntax above
+     * @param <T>     the type of the nodes
      * @param <L>     the type of the edge labels
      * @return the compiled pattern
      * @throws PatternSyntaxException   if the pattern is malformed
      * @throws IllegalArgumentException if the pattern has {@code ?} placeholders
      */
-    public static <L extends @Nullable Object> PathPattern<L> compile(String pattern) {
+    public static <T, L extends @Nullable Object> PathPattern<T, L> compile(String pattern) {
         return compile(pattern, LabelSyntax.names(String::valueOf));
     }
 
     /**
-     * Compiles a pattern.
+     * Compiles a pattern. Node conditions compare with the nodes' {@code toString()},
+     * see {@link LabelSyntax#names}.
      *
      * @param pattern    the pattern, see the syntax above
      * @param syntax     how the labels in the pattern are written
      * @param predicates the label predicates for the {@code ?} placeholders, in order
+     * @param <T>        the type of the nodes
      * @param <L>        the type of the edge labels
      * @return the compiled pattern
      * @throws PatternSyntaxException   if the pattern is malformed, or the syntax
@@ -123,14 +141,14 @@ public final class PathPattern<L extends @Nullable Object> {
      * @throws IllegalArgumentException if there are more or fewer predicates than placeholders
      */
     @SafeVarargs
-    public static <L extends @Nullable Object> PathPattern<L> compile(
+    public static <T, L extends @Nullable Object> PathPattern<T, L> compile(
             String pattern,
             LabelSyntax<L> syntax,
             Predicate<? super L>... predicates) {
         requireNonNull(pattern);
         requireNonNull(syntax);
         var args = List.of(predicates);
-        var parser = new Parser<L>(pattern, syntax, args);
+        var parser = new Parser<T, L>(pattern, LabelSyntax.names(String::valueOf), syntax, args);
         var ast = parser.parse();
         if (parser.used < args.size()) {
             throw new IllegalArgumentException(
@@ -145,11 +163,11 @@ public final class PathPattern<L extends @Nullable Object> {
      *
      * @param graph the graph
      * @param start the start node
-     * @param <T>   the type of the nodes
+     * @param <N>   the type of the graph's nodes, which this pattern understands
      * @return the end nodes, nearer ones first
      * @throws IllegalArgumentException if the start node is not part of the graph
      */
-    public <T> Set<T> find(Graph<T, ? extends L> graph, T start) {
+    public <N extends T> Set<N> find(Graph<N, ? extends L> graph, N start) {
         return find(graph, List.of(requireNonNull(start, "start")));
     }
 
@@ -159,12 +177,12 @@ public final class PathPattern<L extends @Nullable Object> {
      *
      * @param graph  the graph
      * @param starts the start nodes
-     * @param <T>    the type of the nodes
+     * @param <N>    the type of the graph's nodes, which this pattern understands
      * @return the end nodes, nearer ones first
      * @throws IllegalArgumentException if a start node is not part of the graph
      * @see #matcher(Graph)
      */
-    public <T> Set<T> find(Graph<T, ? extends L> graph, Iterable<? extends T> starts) {
+    public <N extends T> Set<N> find(Graph<N, ? extends L> graph, Iterable<? extends N> starts) {
         return matcher(graph).nodes(starts);
     }
 
@@ -180,11 +198,11 @@ public final class PathPattern<L extends @Nullable Object> {
      * }
      *
      * @param graph the graph
-     * @param <T>   the type of the nodes
+     * @param <N>   the type of the graph's nodes, which this pattern understands
      * @param <M>   the type of the graph's labels, which this pattern understands
      * @return the matcher
      */
-    public <T, M extends L> Matcher<T, M> matcher(Graph<T, M> graph) {
+    public <N extends T, M extends L> Matcher<N, M> matcher(Graph<N, M> graph) {
         return new Matcher<>(this, graph);
     }
 
@@ -201,26 +219,33 @@ public final class PathPattern<L extends @Nullable Object> {
     }
 
     /**
-     * Starts building a pattern from predicates on labels, without any text to parse.
+     * Starts building a pattern from predicates on labels and nodes, without any text to parse.
      * {@snippet :
      * // the names of all dependencies: -[?]-> -[]-> -[?]->
-     * PathPattern<Step> depNames = PathPattern.<Step>builder()
+     * PathPattern<JsonNode, Step> depNames = PathPattern.<JsonNode, Step>builder()
      *         .forward(Predicate.isEqual(new Member("deps")))
      *         .forward()
      *         .forward(Predicate.isEqual(new Member("name")))
      *         .build();
      *
      * // everyone above dev: dev's mentor, then managers: <-[?]- (<-[?]-)*
-     * PathPattern<String> above = PathPattern.<String>builder()
+     * PathPattern<String, String> above = PathPattern.<String, String>builder()
      *         .backward("mentors"::equals)
      *         .backward("manages"::equals).zeroOrMore()
      *         .build();
+     *
+     * // whom ann manages through someone whose name has three letters: (?) -[?]-> (?) -[?]->
+     * PathPattern<String, String> viaShortName = PathPattern.<String, String>builder()
+     *         .node("ann"::equals)
+     *         .forward("manages"::equals).node(name -> name.length() == 3).forward("manages"::equals)
+     *         .build();
      * }
      *
+     * @param <T> the type of the nodes
      * @param <L> the type of the edge labels
      * @return a new, empty builder
      */
-    public static <L extends @Nullable Object> Builder<L> builder() {
+    public static <T, L extends @Nullable Object> Builder<T, L> builder() {
         return new Builder<>();
     }
 
@@ -230,19 +255,32 @@ public final class PathPattern<L extends @Nullable Object> {
      * appended last, and {@link #or()} starts another alternative. A builder may be
      * reused; {@link #build()} takes a snapshot.
      *
+     * @param <T> the type of the nodes
      * @param <L> the type of the edge labels
      */
-    public static final class Builder<L extends @Nullable Object> {
+    public static final class Builder<T, L extends @Nullable Object> {
 
-        private final List<List<Ast<L>>> alternatives = new ArrayList<>(List.of(new ArrayList<>()));
+        private final List<List<Ast<T, L>>> alternatives = new ArrayList<>(List.of(new ArrayList<>()));
 
         private Builder() {}
 
-        private List<Ast<L>> current() {
+        private List<Ast<T, L>> current() {
             return alternatives.getLast();
         }
 
-        private Builder<L> step(Direction direction, Predicate<? super L> label) {
+        /**
+         * Appends a condition on the node reached so far, {@code (?)}; it consumes no edge.
+         * At the start of a pattern it selects start nodes, at the end end nodes.
+         *
+         * @param condition the predicate the node must satisfy
+         * @return this builder
+         */
+        public Builder<T, L> node(Predicate<? super T> condition) {
+            current().add(new Ast.Node<>(requireNonNull(condition, "condition"), "?"));
+            return this;
+        }
+
+        private Builder<T, L> step(Direction direction, Predicate<? super L> label) {
             current().add(new Ast.Step<>(direction, requireNonNull(label, "label"), label == ANY ? "" : "?"));
             return this;
         }
@@ -254,7 +292,7 @@ public final class PathPattern<L extends @Nullable Object> {
          *              {@link Predicate#isEqual(Object)} for a given label
          * @return this builder
          */
-        public Builder<L> forward(Predicate<? super L> label) {
+        public Builder<T, L> forward(Predicate<? super L> label) {
             return step(Direction.FORWARD, label);
         }
 
@@ -263,7 +301,7 @@ public final class PathPattern<L extends @Nullable Object> {
          *
          * @return this builder
          */
-        public Builder<L> forward() {
+        public Builder<T, L> forward() {
             return step(Direction.FORWARD, ANY);
         }
 
@@ -273,7 +311,7 @@ public final class PathPattern<L extends @Nullable Object> {
          * @param label the predicate the edge's label must satisfy
          * @return this builder
          */
-        public Builder<L> backward(Predicate<? super L> label) {
+        public Builder<T, L> backward(Predicate<? super L> label) {
             return step(Direction.BACKWARD, label);
         }
 
@@ -282,7 +320,7 @@ public final class PathPattern<L extends @Nullable Object> {
          *
          * @return this builder
          */
-        public Builder<L> backward() {
+        public Builder<T, L> backward() {
             return step(Direction.BACKWARD, ANY);
         }
 
@@ -292,7 +330,7 @@ public final class PathPattern<L extends @Nullable Object> {
          * @param label the predicate the edge's label must satisfy
          * @return this builder
          */
-        public Builder<L> either(Predicate<? super L> label) {
+        public Builder<T, L> either(Predicate<? super L> label) {
             return step(Direction.EITHER, label);
         }
 
@@ -301,7 +339,7 @@ public final class PathPattern<L extends @Nullable Object> {
          *
          * @return this builder
          */
-        public Builder<L> either() {
+        public Builder<T, L> either() {
             return step(Direction.EITHER, ANY);
         }
 
@@ -315,8 +353,8 @@ public final class PathPattern<L extends @Nullable Object> {
          * @param group builds the group
          * @return this builder
          */
-        public Builder<L> group(Consumer<? super Builder<L>> group) {
-            var inner = new Builder<L>();
+        public Builder<T, L> group(Consumer<? super Builder<T, L>> group) {
+            var inner = new Builder<T, L>();
             group.accept(inner);
             current().add(inner.ast());
             return this;
@@ -328,8 +366,9 @@ public final class PathPattern<L extends @Nullable Object> {
          * @param pattern the pattern
          * @return this builder
          */
-        public Builder<L> then(PathPattern<L> pattern) {
-            current().add(pattern.ast);
+        @SuppressWarnings("unchecked") // safe: the pattern only passes nodes and labels to its predicates
+        public Builder<T, L> then(PathPattern<? super T, ? super L> pattern) {
+            current().add((Ast<T, L>) (Ast<?, ?>) pattern.ast);
             return this;
         }
 
@@ -339,7 +378,7 @@ public final class PathPattern<L extends @Nullable Object> {
          *
          * @return this builder
          */
-        public Builder<L> or() {
+        public Builder<T, L> or() {
             alternatives.add(new ArrayList<>());
             return this;
         }
@@ -353,7 +392,7 @@ public final class PathPattern<L extends @Nullable Object> {
          * @throws IllegalArgumentException if {@code min < 0} or {@code max < min}
          * @throws IllegalStateException    if nothing was appended to the current alternative
          */
-        public Builder<L> repeat(int min, int max) {
+        public Builder<T, L> repeat(int min, int max) {
             if (min < 0 || max < min) throw new IllegalArgumentException("repeat(" + min + ", " + max + ")");
             return quantify(min, max);
         }
@@ -366,7 +405,7 @@ public final class PathPattern<L extends @Nullable Object> {
          * @throws IllegalArgumentException if {@code min < 0}
          * @throws IllegalStateException    if nothing was appended to the current alternative
          */
-        public Builder<L> atLeast(int min) {
+        public Builder<T, L> atLeast(int min) {
             if (min < 0) throw new IllegalArgumentException("atLeast(" + min + ")");
             return quantify(min, -1);
         }
@@ -377,7 +416,7 @@ public final class PathPattern<L extends @Nullable Object> {
          * @return this builder
          * @throws IllegalStateException if nothing was appended to the current alternative
          */
-        public Builder<L> zeroOrMore() {
+        public Builder<T, L> zeroOrMore() {
             return quantify(0, -1);
         }
 
@@ -387,7 +426,7 @@ public final class PathPattern<L extends @Nullable Object> {
          * @return this builder
          * @throws IllegalStateException if nothing was appended to the current alternative
          */
-        public Builder<L> oneOrMore() {
+        public Builder<T, L> oneOrMore() {
             return quantify(1, -1);
         }
 
@@ -397,18 +436,18 @@ public final class PathPattern<L extends @Nullable Object> {
          * @return this builder
          * @throws IllegalStateException if nothing was appended to the current alternative
          */
-        public Builder<L> optional() {
+        public Builder<T, L> optional() {
             return quantify(0, 1);
         }
 
-        private Builder<L> quantify(int min, int max) {
+        private Builder<T, L> quantify(int min, int max) {
             var items = current();
             if (items.isEmpty()) throw new IllegalStateException("nothing to repeat");
             items.add(new Ast.Repeat<>(items.removeLast(), min, max));
             return this;
         }
 
-        private Ast<L> ast() {
+        private Ast<T, L> ast() {
             var options = alternatives.stream()
                     .map(items -> items.size() == 1 ? items.getFirst() : new Ast.Sequence<>(List.copyOf(items)))
                     .toList();
@@ -418,7 +457,7 @@ public final class PathPattern<L extends @Nullable Object> {
         /**
          * @return the pattern built so far
          */
-        public PathPattern<L> build() {
+        public PathPattern<T, L> build() {
             var ast = ast();
             return new PathPattern<>(text(ast), ast);
         }
@@ -428,18 +467,20 @@ public final class PathPattern<L extends @Nullable Object> {
     private static final Predicate<Object> ANY = _ -> true;
 
     /** writes a pattern as text */
-    private static String text(Ast<?> ast) {
+    private static String text(Ast<?, ?> ast) {
         return switch (ast) {
-            case Ast.Step<?> s -> switch (s.direction()) {
+            case Ast.Node<?, ?> n -> "(" + n.text() + ")";
+            case Ast.Step<?, ?> s -> switch (s.direction()) {
                 case FORWARD -> "-[" + s.text() + "]->";
                 case BACKWARD -> "<-[" + s.text() + "]-";
                 case EITHER -> "-[" + s.text() + "]-";
             };
-            case Ast.Sequence<?> s -> String.join(" ", s.items().stream()
-                    .map(i -> i instanceof Ast.Choice<?> ? "(" + text(i) + ")" : text(i)).toList());
-            case Ast.Choice<?> c -> String.join(" | ", c.options().stream().map(PathPattern::text).toList());
-            case Ast.Repeat<?> r -> {
-                var inner = r.item() instanceof Ast.Step<?> ? text(r.item()) : "(" + text(r.item()) + ")";
+            case Ast.Sequence<?, ?> s -> String.join(" ", s.items().stream()
+                    .map(i -> i instanceof Ast.Choice<?, ?> ? "(" + text(i) + ")" : text(i)).toList());
+            case Ast.Choice<?, ?> c -> String.join(" | ", c.options().stream().map(PathPattern::text).toList());
+            case Ast.Repeat<?, ?> r -> {
+                var inner = r.item() instanceof Ast.Step<?, ?> || r.item() instanceof Ast.Node<?, ?>
+                        ? text(r.item()) : "(" + text(r.item()) + ")";
                 yield inner + switch (r.min() + "," + r.max()) {
                     case "0,-1" -> "*";
                     case "1,-1" -> "+";
@@ -459,35 +500,45 @@ public final class PathPattern<L extends @Nullable Object> {
     /** a step along an edge whose label satisfies the predicate, to the target state */
     record Move<L extends @Nullable Object>(Direction direction, Predicate<? super L> label, int target) {}
 
+    /** a step to the target state, without an edge, if the node satisfies the predicate */
+    record Check<T>(Predicate<? super T> node, int target) {}
+
     /** the parsed pattern */
-    private sealed interface Ast<L extends @Nullable Object> {
+    private sealed interface Ast<T, L extends @Nullable Object> {
         /** {@code text}: how the label was written; empty for any label */
-        record Step<L extends @Nullable Object>(Direction direction, Predicate<? super L> label, String text)
-                implements Ast<L> {}
+        record Step<T, L extends @Nullable Object>(Direction direction, Predicate<? super L> label, String text)
+                implements Ast<T, L> {}
 
-        record Sequence<L extends @Nullable Object>(List<Ast<L>> items) implements Ast<L> {}
+        /** {@code text}: how the condition was written */
+        record Node<T, L extends @Nullable Object>(Predicate<? super T> condition, String text)
+                implements Ast<T, L> {}
 
-        record Choice<L extends @Nullable Object>(List<Ast<L>> options) implements Ast<L> {}
+        record Sequence<T, L extends @Nullable Object>(List<Ast<T, L>> items) implements Ast<T, L> {}
+
+        record Choice<T, L extends @Nullable Object>(List<Ast<T, L>> options) implements Ast<T, L> {}
 
         /** {@code max < 0}: unbounded */
-        record Repeat<L extends @Nullable Object>(Ast<L> item, int min, int max) implements Ast<L> {}
+        record Repeat<T, L extends @Nullable Object>(Ast<T, L> item, int min, int max) implements Ast<T, L> {}
     }
 
     /** Thompson's construction: each part of the pattern becomes states between {@code from} and {@code to} */
-    private static final class Automaton<L extends @Nullable Object> {
+    private static final class Automaton<T, L extends @Nullable Object> {
         final List<List<Integer>> epsilon = new ArrayList<>();
+        final List<List<Check<T>>> checks = new ArrayList<>();
         final List<List<Move<L>>> moves = new ArrayList<>();
 
         int newState() {
             epsilon.add(new ArrayList<>());
+            checks.add(new ArrayList<>());
             moves.add(new ArrayList<>());
             return epsilon.size() - 1;
         }
 
-        void build(Ast<L> ast, int from, int to) {
+        void build(Ast<T, L> ast, int from, int to) {
             switch (ast) {
-                case Ast.Step<L> s -> moves.get(from).add(new Move<>(s.direction(), s.label(), to));
-                case Ast.Sequence<L> s -> {
+                case Ast.Step<T, L> s -> moves.get(from).add(new Move<>(s.direction(), s.label(), to));
+                case Ast.Node<T, L> n -> checks.get(from).add(new Check<>(n.condition(), to));
+                case Ast.Sequence<T, L> s -> {
                     if (s.items().isEmpty()) {
                         epsilon.get(from).add(to);
                         return;
@@ -500,8 +551,8 @@ public final class PathPattern<L extends @Nullable Object> {
                     }
                     build(s.items().getLast(), current, to);
                 }
-                case Ast.Choice<L> c -> c.options().forEach(o -> build(o, from, to));
-                case Ast.Repeat<L> r -> {
+                case Ast.Choice<T, L> c -> c.options().forEach(o -> build(o, from, to));
+                case Ast.Repeat<T, L> r -> {
                     int current = from;
                     for (int i = 0; i < r.min(); i++) {
                         int next = newState();
@@ -529,35 +580,39 @@ public final class PathPattern<L extends @Nullable Object> {
     }
 
     /** recursive descent; {@code alternatives := sequence ('|' sequence)*} */
-    private static final class Parser<L extends @Nullable Object> {
+    private static final class Parser<T, L extends @Nullable Object> {
         private final String src;
-        private final LabelSyntax<L> syntax;
+        private final LabelSyntax<T> nodes;
+        private final LabelSyntax<L> labels;
         private final List<Predicate<? super L>> predicates;
         private int pos;
+        /** where the text of the last {@link #item} began */
+        private int itemStart;
         int used;
 
-        Parser(String src, LabelSyntax<L> syntax, List<Predicate<? super L>> predicates) {
+        Parser(String src, LabelSyntax<T> nodes, LabelSyntax<L> labels, List<Predicate<? super L>> predicates) {
             this.src = src;
-            this.syntax = syntax;
+            this.nodes = nodes;
+            this.labels = labels;
             this.predicates = predicates;
         }
 
-        Ast<L> parse() {
+        Ast<T, L> parse() {
             var ast = alternatives();
             skipBlanks();
             if (pos < src.length()) throw error(src.charAt(pos) == ')' ? "unmatched ')'" : "unexpected '" + src.charAt(pos) + "'");
             return ast;
         }
 
-        private Ast<L> alternatives() {
-            var options = new ArrayList<Ast<L>>();
+        private Ast<T, L> alternatives() {
+            var options = new ArrayList<Ast<T, L>>();
             options.add(sequence());
             while (accept("|")) options.add(sequence());
             return options.size() == 1 ? options.getFirst() : new Ast.Choice<>(List.copyOf(options));
         }
 
-        private Ast<L> sequence() {
-            var items = new ArrayList<Ast<L>>();
+        private Ast<T, L> sequence() {
+            var items = new ArrayList<Ast<T, L>>();
             while (true) {
                 skipBlanks();
                 if (pos == src.length() || src.charAt(pos) == ')' || src.charAt(pos) == '|') break;
@@ -566,33 +621,42 @@ public final class PathPattern<L extends @Nullable Object> {
             return items.size() == 1 ? items.getFirst() : new Ast.Sequence<>(List.copyOf(items));
         }
 
-        private Ast<L> atom() {
+        private Ast<T, L> atom() {
             skipBlanks();
             if (accept("(")) {
-                var inner = alternatives();
+                skipBlanks();
+                if (pos == src.length() || src.startsWith("-[", pos) || src.startsWith("<-[", pos)
+                    || "()|".indexOf(src.charAt(pos)) >= 0) {
+                    var inner = alternatives();
+                    if (!accept(")")) throw error("missing ')'");
+                    return inner;
+                }
+                int begin = pos;
+                var condition = nodeConditions();
+                var text = src.substring(begin, pos).strip();
                 if (!accept(")")) throw error("missing ')'");
-                return inner;
+                return new Ast.Node<>(condition, text);
             }
             if (accept("<-[")) {
                 int begin = pos;
-                var label = labels();
+                var label = labelConditions();
                 var text = src.substring(begin, pos).strip();
                 expect("]-");
                 return new Ast.Step<>(Direction.BACKWARD, label, text);
             }
             if (accept("-[")) {
                 int begin = pos;
-                var label = labels();
+                var label = labelConditions();
                 var text = src.substring(begin, pos).strip();
                 expect("]-");
                 var direction = src.startsWith(">", pos) ? Direction.FORWARD : Direction.EITHER;
                 if (direction == Direction.FORWARD) pos++;
                 return new Ast.Step<>(direction, label, text);
             }
-            throw error("expected an edge such as -[a]->, <-[a]- or -[a]-, or '('");
+            throw error("expected an edge such as -[a]->, <-[a]- or -[a]-, a node such as (n), or '('");
         }
 
-        private Ast<L> quantified(Ast<L> item) {
+        private Ast<T, L> quantified(Ast<T, L> item) {
             while (true) {
                 skipBlanks();
                 if (accept("*")) item = new Ast.Repeat<>(item, 0, -1);
@@ -625,36 +689,17 @@ public final class PathPattern<L extends @Nullable Object> {
         }
 
         /** the inside of {@code [...]}: nothing for any label, or alternatives separated by {@code |} */
-        private Predicate<? super L> labels() {
+        private Predicate<? super L> labelConditions() {
             skipBlanks();
             if (src.startsWith("]", pos)) return ANY;
             var options = new ArrayList<Predicate<? super L>>();
             do options.add(label()); while (accept("|"));
-            if (options.size() == 1) return options.getFirst();
-            return l -> {
-                for (var o : options) if (o.test(l)) return true;
-                return false;
-            };
+            return anyOf(options);
         }
 
-        /** a placeholder, or the text up to the next ] or | outside quotes, handed to the syntax */
+        /** a placeholder, or a label of the syntax */
         private Predicate<? super L> label() {
-            skipBlanks();
-            int begin = pos;
-            boolean quoted = false;
-            while (pos < src.length() && (quoted || (src.charAt(pos) != ']' && src.charAt(pos) != '|'))) {
-                if (src.charAt(pos) == '\'') quoted = !quoted;
-                pos++;
-            }
-            if (quoted) {
-                pos = src.indexOf('\'', begin);
-                throw error("unterminated quote");
-            }
-            var text = src.substring(begin, pos).strip();
-            if (text.isEmpty()) {
-                pos = begin;
-                throw error("expected a label");
-            }
+            var text = item(']', "a label");
             if (text.equals("?")) {
                 if (used == predicates.size()) {
                     throw new IllegalArgumentException("more placeholders than the " + predicates.size()
@@ -662,14 +707,63 @@ public final class PathPattern<L extends @Nullable Object> {
                 }
                 return requireNonNull(predicates.get(used++), "predicate");
             }
+            return parse(labels, text, "a label");
+        }
+
+        /** the inside of {@code (...)}, not a group: alternatives separated by {@code |} */
+        private Predicate<? super T> nodeConditions() {
+            var options = new ArrayList<Predicate<? super T>>();
+            do {
+                var text = item(')', "a node");
+                if (text.equals("?")) {
+                    pos = itemStart;
+                    throw error("(?) is for patterns built with PathPattern.builder().node(...)");
+                }
+                options.add(parse(nodes, text, "a node"));
+            } while (accept("|"));
+            return anyOf(options);
+        }
+
+        /** the text up to the next {@code close} or {@code |} outside quotes, without blanks around it */
+        private String item(char close, String what) {
+            skipBlanks();
+            itemStart = pos;
+            boolean quoted = false;
+            while (pos < src.length() && (quoted || (src.charAt(pos) != close && src.charAt(pos) != '|'))) {
+                if (src.charAt(pos) == '\'') quoted = !quoted;
+                pos++;
+            }
+            if (quoted) {
+                pos = src.indexOf('\'', itemStart);
+                throw error("unterminated quote");
+            }
+            var text = src.substring(itemStart, pos).strip();
+            if (text.isEmpty()) {
+                pos = itemStart;
+                throw error("expected " + what);
+            }
+            return text;
+        }
+
+        private <X> Predicate<? super X> parse(LabelSyntax<X> syntax, String text, String what) {
+            int begin = itemStart;
             try {
-                return requireNonNull(syntax.matcher(text), "the label syntax returned null");
+                return requireNonNull(syntax.matcher(text), "the syntax returned null");
             } catch (RuntimeException e) {
                 pos = begin;
-                var error = error("not a label: " + text + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
+                var error = error("not " + what + ": " + text + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));
                 error.initCause(e);
                 throw error;
             }
+        }
+
+        private static <X> Predicate<? super X> anyOf(List<Predicate<? super X>> options) {
+            if (options.size() == 1) return options.getFirst();
+            var copy = List.copyOf(options);
+            return x -> {
+                for (var o : copy) if (o.test(x)) return true;
+                return false;
+            };
         }
 
         private void expect(String s) {

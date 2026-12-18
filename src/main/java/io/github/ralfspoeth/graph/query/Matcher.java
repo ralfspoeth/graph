@@ -26,7 +26,7 @@ import static java.util.Objects.requireNonNull;
  * }
  * <p>
  * A route matches if it starts at one of the start nodes and its edges, in order,
- * match the whole pattern. Each method searches the graph anew, so the graph may
+ * match the whole pattern, with the nodes in between meeting its node conditions. Each method searches the graph anew, so the graph may
  * change between calls; the time taken is proportional to the size of the graph
  * times the length of the pattern. "Nearer" means fewer edges from a start node.
  * </p>
@@ -36,10 +36,10 @@ import static java.util.Objects.requireNonNull;
  */
 public final class Matcher<T, L extends @Nullable Object> {
 
-    private final PathPattern<? super L> pattern;
+    private final PathPattern<? super T, ? super L> pattern;
     private final Graph<T, L> graph;
 
-    Matcher(PathPattern<? super L> pattern, Graph<T, L> graph) {
+    Matcher(PathPattern<? super T, ? super L> pattern, Graph<T, L> graph) {
         this.pattern = requireNonNull(pattern);
         this.graph = requireNonNull(graph);
     }
@@ -47,7 +47,7 @@ public final class Matcher<T, L extends @Nullable Object> {
     /**
      * @return the pattern
      */
-    public PathPattern<? super L> pattern() {
+    public PathPattern<? super T, ? super L> pattern() {
         return pattern;
     }
 
@@ -183,7 +183,8 @@ public final class Matcher<T, L extends @Nullable Object> {
 
     /**
      * Whether the given path matches the whole pattern: whether its edges, in order,
-     * from its first node to its last, form a matching route through the graph.
+     * from its first node to its last, form a matching route through the graph,
+     * its nodes meeting the pattern's node conditions.
      * Each edge may be one of the graph's own, followed forwards, or one reversed,
      * followed backwards.
      *
@@ -191,7 +192,7 @@ public final class Matcher<T, L extends @Nullable Object> {
      * @return {@code true} if the path matches
      */
     public boolean matches(Path<T, L> path) {
-        var states = closure(Set.of(pattern.start));
+        var states = closure(Set.of(pattern.start), path.first());
         for (var e : path.edges()) {
             boolean forward = graph.containsEdge(e.from(), e.to(), e.label());
             boolean backward = graph.containsEdge(e.to(), e.from(), e.label());
@@ -207,17 +208,22 @@ public final class Matcher<T, L extends @Nullable Object> {
                 }
             }
             if (next.isEmpty()) return false;
-            states = closure(next);
+            states = closure(next, e.to());
         }
         return states.contains(pattern.accept);
     }
 
-    private Set<Integer> closure(Set<Integer> states) {
+    /** the states reachable without an edge, at the given node */
+    private Set<Integer> closure(Set<Integer> states, T node) {
         var result = new HashSet<>(states);
         var stack = new ArrayDeque<>(states);
         while (!stack.isEmpty()) {
-            for (int t : pattern.epsilon.get(stack.pop())) {
+            int s = stack.pop();
+            for (int t : pattern.epsilon.get(s)) {
                 if (result.add(t)) stack.push(t);
+            }
+            for (var check : pattern.checks.get(s)) {
+                if (check.node().test(node) && result.add(check.target())) stack.push(check.target());
             }
         }
         return result;
@@ -264,6 +270,11 @@ public final class Matcher<T, L extends @Nullable Object> {
                 int d = distance.get(v);
                 for (int target : pattern.epsilon.get(v.state())) {
                     relax(new Step<>(v, new Visit<>(v.node(), target), null, false), d, distance, queue);
+                }
+                for (var check : pattern.checks.get(v.state())) {
+                    if (check.node().test(v.node())) {
+                        relax(new Step<>(v, new Visit<>(v.node(), check.target()), null, false), d, distance, queue);
+                    }
                 }
                 for (var move : pattern.moves.get(v.state())) {
                     if (move.direction() != PathPattern.Direction.BACKWARD) {

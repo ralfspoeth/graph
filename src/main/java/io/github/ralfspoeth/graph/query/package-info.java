@@ -1,5 +1,5 @@
 /**
- * Queries over graphs: path patterns, regular expressions over edges.
+ * Queries over graphs: path patterns, regular expressions over edges with conditions on nodes.
  *
  * <ul>
  * <li>{@link io.github.ralfspoeth.graph.query.PathPattern} is a compiled pattern of routes
