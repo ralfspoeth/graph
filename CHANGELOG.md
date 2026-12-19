@@ -9,6 +9,10 @@ changes are listed here under *Changed* or *Removed*.
 
 ## [Unreleased]
 
+## [0.2] - 2026-12-19
+
+Path patterns get their own package, node conditions, and a `Matcher` for edges and paths.
+
 ### Changed
 
 - `PathPattern` and `LabelSyntax` moved to the new package `io.github.ralfspoeth.graph.query`.
@@ -64,5 +68,6 @@ The initial release.
   text or built with `PathPattern.builder()`; `LabelSyntax<L>` for how labels are written in
   them; and `Graph.find` as a shortcut.
 
-[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.1...HEAD
+[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.2...HEAD
+[0.2]: https://github.com/ralfspoeth/graph/compare/graph-0.1...graph-0.2
 [0.1]: https://github.com/ralfspoeth/graph/releases/tag/graph-0.1
