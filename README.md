@@ -340,10 +340,11 @@ PathPattern.compile("-[member: 'deps']-> -[index: *]-> -[member: 'name']->", ste
 PathPattern.compile("-[member: *|index: *]->* -[member: name]->", steps).find(g, root);  // $..name
 ```
 
-The tests contain `JsonTree`, the same for any parser given just how to get an array's elements and
-an object's members, run with Greyson, Jackson 3 and Gson
-(see [`src/test/java/io/github/ralfspoeth/graph/json`](src/test/java/io/github/ralfspoeth/graph/json)).
-JSON is an example here, not part of the library, which has no JSON dependency.
+[greyson-competition](https://github.com/ralfspoeth/greyson-competition) has `JsonTree`, the same
+for any parser given just how to get an array's elements and an object's members, run with Greyson,
+Jackson and Gson, and node conditions such as `(= 6)` or `(array)`
+(see its [`graph`](https://github.com/ralfspoeth/greyson-competition/tree/main/src/test/java/io/github/ralfspoeth/greyson/comparison/graph)
+package). JSON is an example here, not part of the library, which has no JSON dependency.
 
 ## Compared with Guava's `common.graph`
 

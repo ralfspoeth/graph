@@ -62,8 +62,8 @@
  * }
  *
  * <p>
- * The tests of this library contain a version for any parser, {@code JsonTree}, given just
- * how to get an array's elements and an object's members.
+ * The project {@code greyson-competition} has a version for any parser, {@code JsonTree}, given
+ * just how to get an array's elements and an object's members.
  * </p>
  */
 package io.github.ralfspoeth.graph;
