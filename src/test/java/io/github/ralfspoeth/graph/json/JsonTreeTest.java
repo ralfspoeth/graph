@@ -5,6 +5,7 @@ import io.github.ralfspoeth.graph.Graph.Edge;
 import io.github.ralfspoeth.graph.MutableGraph;
 import io.github.ralfspoeth.graph.Traversal;
 import io.github.ralfspoeth.graph.query.LabelSyntax;
+import io.github.ralfspoeth.graph.query.NodeSyntax;
 import io.github.ralfspoeth.graph.query.PathPattern;
 import io.github.ralfspoeth.graph.json.Step.Index;
 import io.github.ralfspoeth.graph.json.Step.Member;
@@ -198,10 +199,37 @@ class JsonTreeTest {
                 Set.copyOf(names.stream().map(JsonNode::value).toList()));
     }
 
+    /** "object", "array", "leaf" for the kind of node; "= json" for a value */
+    private static final NodeSyntax<JsonNode<JsonValue>> VALUES = text -> switch (text) {
+        case "object" -> JsonNode.ObjectNode.class::isInstance;
+        case "array" -> JsonNode.ArrayNode.class::isInstance;
+        case "leaf" -> JsonNode.Leaf.class::isInstance;
+        default -> {
+            if (!text.startsWith("=")) throw new IllegalArgumentException("expected object, array, leaf or = value");
+            var value = parse(text.substring(1));
+            yield n -> n.value().equals(value);
+        }
+    };
+
+    @Test
+    void nodeConditions() {
+        var g = graph(PROJECT);
+        // the names of the dependencies in version 6: down to each version, check it, and up again
+        var p = PathPattern.compile(
+                "-[member: deps]-> -[index: *]-> -[member: version]-> (= 6) <-[member: version]- -[member: name]->",
+                VALUES, STEPS);
+        assertEquals(List.of(Basic.of("junit")), p.find(g, root(g)).stream().map(JsonNode::value).toList());
+        // the names held by objects in arrays
+        var q = PathPattern.compile("-[member: *|index: *]->* (array) -[index: *]-> (object) -[member: name]->",
+                VALUES, STEPS);
+        assertEquals(List.of(Basic.of("basix"), Basic.of("junit")),
+                q.find(g, root(g)).stream().map(JsonNode::value).toList());
+    }
+
     @Test
     void pathPatternsBuiltWithoutText() {
         var g = graph(PROJECT);
-        var depNames = PathPattern.<JsonNode, Step>builder()
+        var depNames = PathPattern.<JsonNode<?>, Step>builder()
                 .forward(Predicate.isEqual(new Member("deps")))
                 .forward(Index.class::isInstance)
                 .forward(Predicate.isEqual(new Member("name")))
@@ -211,7 +239,7 @@ class JsonTreeTest {
         assertEquals(find(g, "-[member: 'deps']-> -[index: *]-> -[member: 'name']->"),
                 depNames.find(g, root(g)).stream().map(JsonNode::value).toList());
 
-        var allNames = PathPattern.<JsonNode, Step>builder()      // $..name
+        var allNames = PathPattern.<JsonNode<?>, Step>builder()      // $..name
                 .forward().zeroOrMore()
                 .forward(Predicate.isEqual(new Member("name")))
                 .build();

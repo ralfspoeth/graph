@@ -24,6 +24,9 @@ changes are listed here under *Changed* or *Removed*.
 - Node conditions in path patterns: `(n)` and `(n|m)` in text, comparing with the nodes'
   `toString()`, and `Builder.node(predicate)`. A condition consumes no edge: `(ann) -[manages]->+`
   starts at `ann` only, `-[]->+ (dev)` ends at `dev` only.
+- `NodeSyntax<T>`, how node conditions are written, like `LabelSyntax<L>` for labels, with
+  `parsed`, `names` and `predicates`; and `PathPattern.compile(pattern, nodes, labels, predicates...)`
+  to use one, e.g. `(age > 40)`.
 - `Matcher<T, L>`, from `PathPattern.matcher(graph)`: the nodes, edges, subgraph and shortest
   paths of the routes matching a pattern, and whether a given path matches it.
 - `PathPattern.compile(String pattern)`, which compares the labels in the pattern with the edge

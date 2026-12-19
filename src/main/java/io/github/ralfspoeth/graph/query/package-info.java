@@ -9,8 +9,9 @@
  * the nodes at which matching routes end.</li>
  * <li>{@link io.github.ralfspoeth.graph.query.Matcher}, a pattern applied to one graph, also
  * finds the edges and paths of the matching routes.</li>
- * <li>{@link io.github.ralfspoeth.graph.query.LabelSyntax} says how the labels in a pattern's
- * text are written, and what they match.</li>
+ * <li>{@link io.github.ralfspoeth.graph.query.LabelSyntax} and
+ * {@link io.github.ralfspoeth.graph.query.NodeSyntax} say how the labels and node conditions
+ * in a pattern's text are written, and what they match.</li>
  * </ul>
  * {@snippet :
  * var org = Graph.<String, String>directed()

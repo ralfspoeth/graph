@@ -5,6 +5,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.*;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.PatternSyntaxException;
 
@@ -33,8 +34,8 @@ import static java.util.Objects.requireNonNull;
  * <tr><td>{@code -[a|b]->}</td><td>an edge labeled {@code a} or {@code b}</td></tr>
  * <tr><td>{@code -[?]->}</td><td>an edge whose label satisfies the next of the predicates given to {@link #compile}</td></tr>
  * <tr><td>{@code -['a|b']->}</td><td>text in single quotes may contain {@code ]} and {@code |}; {@code ''} stands for {@code '}</td></tr>
- * <tr><td>{@code (n)}</td><td>no edge, but a condition on the node reached so far: its {@code toString()} is {@code n}</td></tr>
- * <tr><td>{@code (n|m)}</td><td>the node is named {@code n} or {@code m}; quotes as in labels, e.g. {@code ('a b')}</td></tr>
+ * <tr><td>{@code (n)}</td><td>no edge, but a condition on the node reached so far, e.g. that it is named {@code n}</td></tr>
+ * <tr><td>{@code (n|m)}</td><td>the node meets {@code n} or {@code m}; quotes as in labels, e.g. {@code ('a b')}</td></tr>
  * <tr><td><i>x y</i></td><td><i>x</i>, then <i>y</i> from where <i>x</i> ended</td></tr>
  * <tr><td><i>x</i> {@code |} <i>y</i></td><td><i>x</i> or <i>y</i></td></tr>
  * <tr><td>{@code (}<i>x</i>{@code )}</td><td><i>x</i>, as a group</td></tr>
@@ -51,7 +52,9 @@ import static java.util.Objects.requireNonNull;
  * consumes no edge: {@code (ann) -[manages]->+} starts only at {@code ann},
  * {@code -[]->+ (dev)} ends only at {@code dev}, and
  * {@code -[manages]-> (bob|cid) -[manages]->} passes through {@code bob} or {@code cid}.
- * Conditions other than names, written as predicates on the nodes, come with a {@link #builder()}.
+ * What a node condition such as {@code n} means is up to the {@link NodeSyntax} given to
+ * {@link #compile(String, NodeSyntax, LabelSyntax, Predicate[])}, much as for labels below;
+ * the other ways to compile compare the text with the nodes' {@code toString()}.
  * </p>
  * <p>
  * What a label such as {@code a} means is up to the {@link LabelSyntax} given to
@@ -128,7 +131,7 @@ public final class PathPattern<T, L extends @Nullable Object> {
 
     /**
      * Compiles a pattern. Node conditions compare with the nodes' {@code toString()},
-     * see {@link LabelSyntax#names}.
+     * see {@link NodeSyntax#names}.
      *
      * @param pattern    the pattern, see the syntax above
      * @param syntax     how the labels in the pattern are written
@@ -148,7 +151,52 @@ public final class PathPattern<T, L extends @Nullable Object> {
         requireNonNull(pattern);
         requireNonNull(syntax);
         var args = List.of(predicates);
-        var parser = new Parser<T, L>(pattern, LabelSyntax.names(String::valueOf), syntax, args);
+        return compile(pattern, NodeSyntax.names(String::valueOf), syntax, predicates);
+    }
+
+    /**
+     * Compiles a pattern with node conditions of a syntax of one's own.
+     * <p>
+     * A syntax written as a lambda right in the call, followed by predicates, can leave
+     * the compiler unable to tell this method from {@link #compile(String, LabelSyntax, Predicate[])};
+     * a variable or a factory such as {@link NodeSyntax#names} for the syntaxes avoids that.
+     * </p>
+     * {@snippet :
+     * record Person(String name, int age) {}
+     * NodeSyntax<Person> people = text -> {
+     *     if (text.startsWith(">")) {
+     *         int age = Integer.parseInt(text.substring(1).strip());  // a typo fails in compile, not later in find
+     *         return p -> p.age() > age;
+     *     }
+     *     var name = LabelSyntax.unquote(text);
+     *     return p -> p.name().equals(name);
+     * };
+     * // whom ann manages, directly or not, who are older than 40
+     * PathPattern.compile("(ann) -[manages]->+ (> 40)", people, LabelSyntax.names(String::valueOf));
+     * }
+     *
+     * @param pattern    the pattern, see the syntax above
+     * @param nodes      how the node conditions in the pattern are written
+     * @param labels     how the labels in the pattern are written
+     * @param predicates the label predicates for the {@code ?} placeholders, in order
+     * @param <T>        the type of the nodes
+     * @param <L>        the type of the edge labels
+     * @return the compiled pattern
+     * @throws PatternSyntaxException   if the pattern is malformed, or a syntax
+     *                                  fails on the text of a node condition or label
+     * @throws IllegalArgumentException if there are more or fewer predicates than placeholders
+     */
+    @SafeVarargs
+    public static <T, L extends @Nullable Object> PathPattern<T, L> compile(
+            String pattern,
+            NodeSyntax<T> nodes,
+            LabelSyntax<L> labels,
+            Predicate<? super L>... predicates) {
+        requireNonNull(pattern);
+        requireNonNull(nodes);
+        requireNonNull(labels);
+        var args = List.of(predicates);
+        var parser = new Parser<T, L>(pattern, nodes, labels, args);
         var ast = parser.parse();
         if (parser.used < args.size()) {
             throw new IllegalArgumentException(
@@ -582,7 +630,7 @@ public final class PathPattern<T, L extends @Nullable Object> {
     /** recursive descent; {@code alternatives := sequence ('|' sequence)*} */
     private static final class Parser<T, L extends @Nullable Object> {
         private final String src;
-        private final LabelSyntax<T> nodes;
+        private final NodeSyntax<T> nodes;
         private final LabelSyntax<L> labels;
         private final List<Predicate<? super L>> predicates;
         private int pos;
@@ -590,7 +638,7 @@ public final class PathPattern<T, L extends @Nullable Object> {
         private int itemStart;
         int used;
 
-        Parser(String src, LabelSyntax<T> nodes, LabelSyntax<L> labels, List<Predicate<? super L>> predicates) {
+        Parser(String src, NodeSyntax<T> nodes, LabelSyntax<L> labels, List<Predicate<? super L>> predicates) {
             this.src = src;
             this.nodes = nodes;
             this.labels = labels;
@@ -707,7 +755,7 @@ public final class PathPattern<T, L extends @Nullable Object> {
                 }
                 return requireNonNull(predicates.get(used++), "predicate");
             }
-            return parse(labels, text, "a label");
+            return parse(labels::matcher, text, "a label");
         }
 
         /** the inside of {@code (...)}, not a group: alternatives separated by {@code |} */
@@ -719,7 +767,7 @@ public final class PathPattern<T, L extends @Nullable Object> {
                     pos = itemStart;
                     throw error("(?) is for patterns built with PathPattern.builder().node(...)");
                 }
-                options.add(parse(nodes, text, "a node"));
+                options.add(parse(nodes::matcher, text, "a node"));
             } while (accept("|"));
             return anyOf(options);
         }
@@ -745,10 +793,11 @@ public final class PathPattern<T, L extends @Nullable Object> {
             return text;
         }
 
-        private <X> Predicate<? super X> parse(LabelSyntax<X> syntax, String text, String what) {
+        private <X> Predicate<? super X> parse(
+                Function<String, ? extends Predicate<? super X>> syntax, String text, String what) {
             int begin = itemStart;
             try {
-                return requireNonNull(syntax.matcher(text), "the syntax returned null");
+                return requireNonNull(syntax.apply(text), "the syntax returned null");
             } catch (RuntimeException e) {
                 pos = begin;
                 var error = error("not " + what + ": " + text + (e.getMessage() == null ? "" : " (" + e.getMessage() + ")"));

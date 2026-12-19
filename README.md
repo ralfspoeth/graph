@@ -49,8 +49,8 @@ for the nullness annotations, which is not needed at run time.
 
 In the package `io.github.ralfspoeth.graph.query`:
 
-* `PathPattern<T, L>` and `LabelSyntax<L>`: compiled patterns of routes through a graph, such as
-  `-[manages]->+ (dev)`, and how the labels in them are written; `Matcher<T, L>`, a pattern applied to
+* `PathPattern<T, L>`, `LabelSyntax<L>` and `NodeSyntax<T>`: compiled patterns of routes through a
+  graph, such as `-[manages]->+ (dev)`, and how the labels and node conditions in them are written; `Matcher<T, L>`, a pattern applied to
   a graph, for the nodes, edges and paths of the matches. The query package uses the graphs;
   the graphs know nothing of it.
 
@@ -205,8 +205,10 @@ PathPattern.compile("(ann|bob) -[manages]->").find(org, org.nodes());  // [bob, 
 
 Parentheses hold a group if what's inside starts with an edge, `(` or `|`, or is empty, and a node
 condition otherwise. A node condition consumes no edge: at the start it selects start nodes, at the
-end end nodes, in between the nodes passed through. In text, a node's name is its `toString()`;
-other conditions are predicates, given to a builder (below).
+end end nodes, in between the nodes passed through. By default the text is compared with the
+node's `toString()`; a `NodeSyntax` gives it another meaning, as a `LabelSyntax` does for labels
+(next). A condition in the middle of a pattern is no mere filter on the results: it decides which
+routes go on.
 
 What a label means is up to a `LabelSyntax`, which turns the text in the brackets into a predicate
 on labels. `PathPattern.compile(pattern)` compares the text with the labels' `toString()`, which
@@ -229,6 +231,24 @@ PathPattern.compile("-[?]->+", byRoad, leg -> leg.km() < 40).find(legs, "A");  /
 
 A syntax which fails on a label's text, e.g. by a parse error, makes `compile` fail with a
 `PatternSyntaxException` pointing at the label.
+
+`NodeSyntax` has the same factories, `parsed`, `names` and `predicates`, for node conditions:
+
+```java
+record Person(String name, int age) {}
+
+NodeSyntax<Person> people = text -> {             // "ann" for a name, "> 40" for an age
+    if (text.startsWith(">")) {
+        int age = Integer.parseInt(text.substring(1).strip());
+        return p -> p.age() > age;
+    }
+    var name = LabelSyntax.unquote(text);
+    return p -> p.name().equals(name);
+};
+var labels = LabelSyntax.<String>names(String::valueOf);
+PathPattern.compile("(ann) -[manages]->+ (> 40)", people, labels);  // whom ann manages, over 40
+PathPattern.compile("(-[manages]-> (> 40))+", people, labels);      // down the line, as long as all are over 40
+```
 
 `find` answers where matching routes end. A `Matcher`, a pattern applied to one graph, also tells
 which edges and paths make up the matches; edges which lead to no match don't count:
@@ -368,7 +388,7 @@ of a given shape lead. In their meaning they are closer to
 | `-[manages]->+`, `*`, `{2,3}` | `-[:MANAGES]->+`, `*`, `{2,3}` |
 | `(-[a]-> -[b]->)+` | `(()-[:A]->()-[:B]->())+` |
 | `-[a]-> \| -[b]->` | `UNION` of two queries |
-| `(ann) -[manages]->`, `.node(p -> p.age() > 40)` | `(:Person {name: 'ann'})-[:MANAGES]->`, `(p WHERE p.age > 40)` |
+| `(ann) -[manages]->`; `(> 40)` with a `NodeSyntax`, or `.node(p -> p.age() > 40)` | `(:Person {name: 'ann'})-[:MANAGES]->`, `(p WHERE p.age > 40)` |
 | `-[?]->` with a Java predicate | `WHERE`, or a `$parameter` |
 | `PathPattern.compile("-[manages]->+").find(org, "ann")` | `MATCH (:Person {name: 'ann'})-[:MANAGES]->+(x) RETURN DISTINCT x` |
 
