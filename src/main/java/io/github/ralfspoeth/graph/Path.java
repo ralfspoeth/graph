@@ -129,15 +129,15 @@ public final class Path<T, L extends @Nullable Object> implements Iterable<Edge<
     /**
      * The total weight of the path.
      *
-     * @param weight  the weight of an edge, computed from its label
-     * @param weights how weights add up
-     * @param <W>     the type of the weights
-     * @return the sum of the weights of all edges; {@link Weights#zero()} for the empty path
+     * @param weight the weight of an edge, computed from its label
+     * @param sum    how the weights add up
+     * @param <W>    the type of the weights
+     * @return the weights of all edges combined, in order; {@link Monoid#identity()} for the empty path
      */
-    public <W> W weight(Function<? super L, ? extends W> weight, Weights<W> weights) {
-        W sum = weights.zero();
-        for (var e : edges) sum = weights.add(sum, weight.apply(e.label()));
-        return sum;
+    public <W> W weight(Function<? super L, ? extends W> weight, Monoid<W> sum) {
+        W result = sum.identity();
+        for (var e : edges) result = sum.combine(result, weight.apply(e.label()));
+        return result;
     }
 
     @Override

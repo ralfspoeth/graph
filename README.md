@@ -43,7 +43,7 @@ for the nullness annotations, which is not needed at run time.
 * `ImmutableGraph<T, L>`: an unmodifiable graph.
 * `Graph.Edge<T, L>`: an edge, a record of its two nodes and its label.
 * `Path<T, L>`: an immutable path through a graph.
-* `Weights<W>`: how weights of any type add up and compare.
+* `Monoid<W>`: how weights of any type add up.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
 
@@ -126,13 +126,26 @@ var roads = Graph.<String, Road>undirected()
         .link("A", "C", new Road("ac", new BigDecimal("50"), Duration.ofMinutes(45)))
         .immutable();
 
-roads.shortestPath("A", "C", Road::km, Weights.bigDecimals());   // A - B - C
-roads.shortestPath("A", "C", Road::time, Weights.durations());   // A - C
-roads.shortestPath("A", "C");                                    // fewest edges: A - C
+roads.shortestPath("A", "C", Road::km, Monoid.bigDecimals());   // A - B - C
+roads.shortestPath("A", "C", Road::time, Monoid.durations());   // A - C
+roads.shortestPath("A", "C");                                   // fewest edges: A - C
 ```
 
-`Weights` has ready-made instances for `int`, `long`, `double`, `BigDecimal` and `Duration`;
-`Weights.of(...)` makes any other. Negative weights are rejected.
+A `Monoid` says how weights add up: an associative `combine` with a neutral `identity`, as for
+`Stream.reduce`. It has ready-made instances for adding `int`, `long`, `double`, `BigDecimal` and
+`Duration`; `Monoid.of(identity, combine)` makes any other. Which path is best is up to an order:
+the weights' natural order, or a `Comparator` given to `shortestPath`:
+
+```java
+record Lane(int width) {}
+var narrowest = Monoid.of(Integer.MAX_VALUE, Math::min);       // a path is as wide as its narrowest lane
+lanes.shortestPath("A", "C", Lane::width, narrowest, Comparator.reverseOrder());  // the widest path
+
+path.weight(Road::km, Monoid.bigDecimals());                    // a path's length; needs no order
+```
+
+Adding an edge must never make a path better; for sums, that means no negative weights.
+`shortestPath` rejects an edge which does.
 
 ## Algorithms
 

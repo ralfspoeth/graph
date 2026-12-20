@@ -149,7 +149,7 @@ class GraphTest {
         assertEquals("c", p.last());
         assertEquals(2, p.length());
         assertEquals(List.of("a", "b", "c"), p.nodes());
-        assertEquals(3, p.weight(i -> i, Weights.integers()));
+        assertEquals(3, p.weight(i -> i, Monoid.integers()));
         assertEquals("a -[1]-> b -[2]-> c", p.toString());
         assertThrows(IllegalArgumentException.class, () -> p.append(new Edge<>("x", "y", 3)));
     }

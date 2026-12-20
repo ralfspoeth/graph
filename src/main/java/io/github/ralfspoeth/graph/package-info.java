@@ -10,8 +10,8 @@
  * {@link io.github.ralfspoeth.graph.MutableGraph#immutable()}.</li>
  * <li>{@link io.github.ralfspoeth.graph.Path} is a path through a graph, as found by
  * {@link io.github.ralfspoeth.graph.Graph#paths(Object, Object)} and the shortest-path methods.</li>
- * <li>{@link io.github.ralfspoeth.graph.Weights} describes how weights of any type, read from
- * the edge labels, add up and compare.</li>
+ * <li>{@link io.github.ralfspoeth.graph.Monoid} describes how weights of any type, read from
+ * the edge labels, add up.</li>
  * <li>{@link io.github.ralfspoeth.graph.Traversal} walks any structure given by a successor
  * function, lazily, without building a graph.</li>
  * </ul>

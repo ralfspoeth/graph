@@ -33,7 +33,7 @@ class SuccessorFunctionTest {
         var g = Graph.<Integer, Integer>directed()
                 .addAll(List.of(1, 2, 3, 4, 6), n -> n <= 3 ? List.of(2 * n) : List.of(), (a, b) -> b - a);
         assertEquals(Set.of(new Edge<>(1, 2, 1), new Edge<>(2, 4, 2), new Edge<>(3, 6, 3)), g.edges());
-        assertEquals(3, g.shortestPath(1, 4, d -> d, Weights.integers()).orElseThrow().weight(d -> d, Weights.integers()));
+        assertEquals(3, g.shortestPath(1, 4, d -> d, Monoid.integers()).orElseThrow().weight(d -> d, Monoid.integers()));
     }
 
     @Test
