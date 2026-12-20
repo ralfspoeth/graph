@@ -12,14 +12,14 @@ changes are listed here under *Changed* or *Removed*.
 ### Added
 
 - `Weight.reversed()`, for weights where the greater is the better, e.g. the widest path with
-  `Weights.of(Integer.MAX_VALUE, Math::min).reversed()`.
+  `Weight.of(Integer.MAX_VALUE, Math::min).reversed()`.
 
 ### Changed
 
 - The interface `Weights<W>` became `Weight<W>`, still a `Comparator<W>`, with `identity()`
   and `combine(a, b)` in place of `zero()` and `add(a, b)`, as for `Stream.reduce`.
-  `Weights` is now the class which makes them: `Weights.integers()`, `doubles()` etc. as before,
-  and `Weights.of(identity, combine[, order])`. `Graph.shortestPath` and `Path.weight` take a
+  `Weight.of(identity, combine[, order])` makes them, and the class `Weights` has the ready-made
+  `Weights.integers()`, `doubles()` etc. as before. `Graph.shortestPath` and `Path.weight` take a
   `Weight<W>`.
 - `shortestPath` with weights rejects any edge which makes a path better, not only edges whose
   weight is less than zero; for sums, that is the same.

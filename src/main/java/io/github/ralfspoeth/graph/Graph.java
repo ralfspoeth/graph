@@ -410,7 +410,7 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
      * A path of minimal weight from {@code from} to {@code to} (Dijkstra's algorithm).
      * {@snippet :
      * roads.shortestPath("A", "C", Road::km, Weights.bigDecimals());                        // the shortest
-     * roads.shortestPath("A", "C", Road::lanes, Weights.of(Integer.MAX_VALUE, Math::min).reversed());  // the widest
+     * roads.shortestPath("A", "C", Road::lanes, Weight.of(Integer.MAX_VALUE, Math::min).reversed());  // the widest
      * }
      * <p>
      * Adding an edge must never make a path better: {@code combine(w, e)} must not come
