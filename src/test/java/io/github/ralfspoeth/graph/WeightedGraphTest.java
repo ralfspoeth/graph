@@ -78,7 +78,7 @@ class WeightedGraphTest {
     }
 
     @Test
-    void reversedKeepsTheMonoid() {
+    void reversedKeepsIdentityAndCombine() {
         Weight<Integer> sums = Weights.integers();
         Weight<Integer> reversed = sums.reversed();
         assertEquals(0, reversed.identity());
@@ -97,12 +97,11 @@ class WeightedGraphTest {
     }
 
     @Test
-    void pathWeightsNeedNoOrder() {
+    void pathWeights() {
         var p = roads().shortestPath("A", "C", Road::km, Weights.bigDecimals()).orElseThrow();
-        Monoid<List<String>> names = Monoid.of(List.of(),
-                (a, b) -> java.util.stream.Stream.concat(a.stream(), b.stream()).toList());
-        assertEquals(List.of("ab", "bc"), p.weight(r -> List.of(r.name()), names));
-        assertEquals(List.of(), Path.<String, Road>of("A").weight(r -> List.of(r.name()), names));
+        assertEquals(new BigDecimal("20.25"), p.weight(Road::km, Weights.of(BigDecimal.ZERO, BigDecimal::max)));
+        assertEquals(BigDecimal.ZERO, Path.<String, Road>of("A").weight(Road::km, Weights.bigDecimals()));
+        assertEquals(List.of("ab", "bc"), p.labels().stream().map(Road::name).toList(), "other folds: streams");
     }
 
     @Test

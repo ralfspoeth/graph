@@ -131,8 +131,8 @@ roads.shortestPath("A", "C", Road::time, Weights.durations());   // A - C
 roads.shortestPath("A", "C");                                    // fewest edges: A - C
 ```
 
-A `Weight<W>` says how weights add up and which is better. It is a `Monoid<W>`, an associative
-`combine` with a neutral `identity` as for `Stream.reduce`, and a `Comparator<W>` in which the
+A `Weight<W>` says how weights add up and which is better: an associative `combine` with a
+neutral `identity`, as for `Stream.reduce`, and, being a `Comparator<W>`, an order in which the
 lesser weight is the better. `Weights` has ready-made ones for adding `int`, `long`, `double`,
 `BigDecimal` and `Duration`, and `Weights.of(identity, combine[, order])` makes any other.
 `reversed()` makes the greater weight the better:
@@ -143,8 +143,7 @@ var narrowest = Weights.of(Integer.MAX_VALUE, Math::min);      // a path is as w
 lanes.shortestPath("A", "C", Lane::width, narrowest.reversed());  // the widest path
 
 path.weight(Road::km, Weights.bigDecimals());                   // a path's length
-path.weight(r -> List.of(r.name()), Monoid.of(List.of(), (a, b) ->
-        Stream.concat(a.stream(), b.stream()).toList()));       // its roads' names: any monoid will do
+path.labels().stream().map(Road::name).toList();                // other folds: streams
 ```
 
 Adding an edge must never make a path better; for sums, that means no negative weights.
