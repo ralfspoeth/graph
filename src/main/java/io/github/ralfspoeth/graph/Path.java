@@ -128,15 +128,15 @@ public final class Path<T, L extends @Nullable Object> implements Iterable<Edge<
 
     /**
      * The total weight of the path. For other folds over the edges, which need no
-     * {@code Weight}, there are streams, e.g.
+     * {@code Weights}, there are streams, e.g.
      * {@code path.labels().stream().map(Road::name).toList()}.
      *
      * @param weight  the weight of an edge, computed from its label
      * @param weights how the weights add up; their order is not used
      * @param <W>     the type of the weights
-     * @return the weights of all edges combined, in order; {@link Weight#identity()} for the empty path
+     * @return the weights of all edges combined, in order; {@link Weights#identity()} for the empty path
      */
-    public <W> W weight(Function<? super L, ? extends W> weight, Weight<W> weights) {
+    public <W> W weight(Function<? super L, ? extends W> weight, Weights<W> weights) {
         W result = weights.identity();
         for (var e : edges) result = weights.combine(result, weight.apply(e.label()));
         return result;

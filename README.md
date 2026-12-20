@@ -43,7 +43,7 @@ for the nullness annotations, which is not needed at run time.
 * `ImmutableGraph<T, L>`: an unmodifiable graph.
 * `Graph.Edge<T, L>`: an edge, a record of its two nodes and its label.
 * `Path<T, L>`: an immutable path through a graph.
-* `Weight<W>`: how weights of any type add up, and which is better; `Weight.of` makes them, `Weights` has ready-made ones.
+* `Weights<W>`: how weights of any type add up, and which is better.
 * `Traversal<T>`: lazy breadth-first and depth-first traversals of any structure given by a
   successor function, with no graph built first.
 
@@ -131,15 +131,15 @@ roads.shortestPath("A", "C", Road::time, Weights.durations());   // A - C
 roads.shortestPath("A", "C");                                    // fewest edges: A - C
 ```
 
-A `Weight<W>` says how weights add up and which is better: an associative `combine` with a
+A `Weights<W>` says how weights add up and which is better: an associative `combine` with a
 neutral `identity`, as for `Stream.reduce`, and, being a `Comparator<W>`, an order in which the
-lesser weight is the better. `Weights` has ready-made ones for adding `int`, `long`, `double`,
-`BigDecimal` and `Duration`, and `Weight.of(identity, combine[, order])` makes any other.
+lesser weight is the better. There are ready-made ones for adding `int`, `long`, `double`,
+`BigDecimal` and `Duration`, and `Weights.of(identity, combine[, order])` makes any other.
 `reversed()` makes the greater weight the better:
 
 ```java
 record Lane(int width) {}
-var narrowest = Weight.of(Integer.MAX_VALUE, Math::min);      // a path is as wide as its narrowest lane
+var narrowest = Weights.of(Integer.MAX_VALUE, Math::min);      // a path is as wide as its narrowest lane
 lanes.shortestPath("A", "C", Lane::width, narrowest.reversed());  // the widest path
 
 path.weight(Road::km, Weights.bigDecimals());                   // a path's length

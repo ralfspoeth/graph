@@ -430,7 +430,7 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
     }
 
     public <W> Optional<Path<T, L>> shortestPath(
-            T from, T to, Function<? super L, ? extends W> weight, Weight<W> weights) {
+            T from, T to, Function<? super L, ? extends W> weight, Weights<W> weights) {
         requireNode(from);
         requireNode(to);
         requireNonNull(weight);

@@ -31,7 +31,7 @@ import static java.util.Objects.requireNonNull;
  * e.g. in a {@code Graph<T, @Nullable Void>} without labels.
  * Two nodes may be connected by several edges as long as their labels differ.
  * Weights are not a separate property of an edge; weighted algorithms
- * read them from the labels, see {@link Weight}.
+ * read them from the labels, see {@link Weights}.
  * </p>
  *
  * <p>
@@ -410,7 +410,7 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
      * A path of minimal weight from {@code from} to {@code to} (Dijkstra's algorithm).
      * {@snippet :
      * roads.shortestPath("A", "C", Road::km, Weights.bigDecimals());                        // the shortest
-     * roads.shortestPath("A", "C", Road::lanes, Weight.of(Integer.MAX_VALUE, Math::min).reversed());  // the widest
+     * roads.shortestPath("A", "C", Road::lanes, Weights.of(Integer.MAX_VALUE, Math::min).reversed());  // the widest
      * }
      * <p>
      * Adding an edge must never make a path better: {@code combine(w, e)} must not come
@@ -426,5 +426,5 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
      * @throws IllegalArgumentException if an edge is encountered which makes a path better,
      *                                  such as one of negative weight
      */
-    <W> Optional<Path<T, L>> shortestPath(T from, T to, Function<? super L, ? extends W> weight, Weight<W> weights);
+    <W> Optional<Path<T, L>> shortestPath(T from, T to, Function<? super L, ? extends W> weight, Weights<W> weights);
 }

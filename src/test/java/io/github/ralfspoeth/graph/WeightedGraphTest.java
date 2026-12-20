@@ -59,7 +59,7 @@ class WeightedGraphTest {
     void customWeights() {
         // bottleneck: a path weighs as much as its heaviest edge
         var g = Graph.<String, Integer>directed().link("a", "b", 1).link("b", "c", 1).link("a", "c", 5);
-        var bottleneck = Weight.of(0, Math::max);
+        var bottleneck = Weights.of(0, Math::max);
         assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", i -> i, bottleneck).orElseThrow().nodes());
         assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", i -> i, Weights.integers()).orElseThrow().nodes());
         assertEquals(List.of("a", "c"), g.shortestPath("a", "c").orElseThrow().nodes());
@@ -71,7 +71,7 @@ class WeightedGraphTest {
         var g = Graph.<String, Integer>directed()
                 .link("a", "b", 10).link("b", "c", 8)
                 .link("a", "c", 3);
-        var narrowest = Weight.of(Integer.MAX_VALUE, Math::min);
+        var narrowest = Weights.of(Integer.MAX_VALUE, Math::min);
         var widest = g.shortestPath("a", "c", i -> i, narrowest.reversed()).orElseThrow();
         assertEquals(List.of("a", "b", "c"), widest.nodes());
         assertEquals(8, widest.weight(i -> i, narrowest));
@@ -79,8 +79,8 @@ class WeightedGraphTest {
 
     @Test
     void reversedKeepsIdentityAndCombine() {
-        Weight<Integer> sums = Weights.integers();
-        Weight<Integer> reversed = sums.reversed();
+        Weights<Integer> sums = Weights.integers();
+        Weights<Integer> reversed = sums.reversed();
         assertEquals(0, reversed.identity());
         assertEquals(5, reversed.combine(2, 3));
         assertTrue(reversed.compare(3, 2) < 0);
@@ -89,9 +89,9 @@ class WeightedGraphTest {
 
     @Test
     void anyOrder() {
-        // Weight.of with a comparator, for weights which are not Comparable
+        // Weights.of with a comparator, for weights which are not Comparable
         record Cost(int cents) {}
-        var costs = Weight.of(new Cost(0), (a, b) -> new Cost(a.cents() + b.cents()), Comparator.comparingInt(Cost::cents));
+        var costs = Weights.of(new Cost(0), (a, b) -> new Cost(a.cents() + b.cents()), Comparator.comparingInt(Cost::cents));
         var g = Graph.<String, Cost>directed().link("a", "b", new Cost(5)).link("b", "c", new Cost(5)).link("a", "c", new Cost(20));
         assertEquals(List.of("a", "b", "c"), g.shortestPath("a", "c", c -> c, costs).orElseThrow().nodes());
     }
@@ -99,7 +99,7 @@ class WeightedGraphTest {
     @Test
     void pathWeights() {
         var p = roads().shortestPath("A", "C", Road::km, Weights.bigDecimals()).orElseThrow();
-        assertEquals(new BigDecimal("20.25"), p.weight(Road::km, Weight.of(BigDecimal.ZERO, BigDecimal::max)));
+        assertEquals(new BigDecimal("20.25"), p.weight(Road::km, Weights.of(BigDecimal.ZERO, BigDecimal::max)));
         assertEquals(BigDecimal.ZERO, Path.<String, Road>of("A").weight(Road::km, Weights.bigDecimals()));
         assertEquals(List.of("ab", "bc"), p.labels().stream().map(Road::name).toList(), "other folds: streams");
     }
@@ -109,7 +109,7 @@ class WeightedGraphTest {
         // with min as the sum and the natural order, every edge makes a path better
         var g = Graph.<String, Integer>directed().link("a", "b", 1);
         var e = assertThrows(IllegalArgumentException.class,
-                () -> g.shortestPath("a", "b", i -> i, Weight.of(Integer.MAX_VALUE, Math::min)));
+                () -> g.shortestPath("a", "b", i -> i, Weights.of(Integer.MAX_VALUE, Math::min)));
         assertTrue(e.getMessage().contains("makes a path better"), e.getMessage());
     }
 
