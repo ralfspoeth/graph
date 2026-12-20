@@ -9,6 +9,12 @@ changes are listed here under *Changed* or *Removed*.
 
 ## [Unreleased]
 
+## [0.3] - 2026-12-20
+
+Weights for more than sums: `identity()` and `combine()`, `reversed()` for the widest path, and
+a check that fits them. The JSON example moved to
+[greyson-competition](https://github.com/ralfspoeth/greyson-competition).
+
 ### Added
 
 - `Weights.reversed()`, for weights where the greater is the better, e.g. the widest path with
@@ -80,6 +86,7 @@ The initial release.
   text or built with `PathPattern.builder()`; `LabelSyntax<L>` for how labels are written in
   them; and `Graph.find` as a shortcut.
 
-[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.2...HEAD
+[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.3...HEAD
+[0.3]: https://github.com/ralfspoeth/graph/compare/graph-0.2...graph-0.3
 [0.2]: https://github.com/ralfspoeth/graph/compare/graph-0.1...graph-0.2
 [0.1]: https://github.com/ralfspoeth/graph/releases/tag/graph-0.1

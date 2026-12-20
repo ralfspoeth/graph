@@ -19,7 +19,7 @@ deps.transpose().reachableFrom("core");                   // [core, lib, app]: e
 <dependency>
     <groupId>io.github.ralfspoeth</groupId>
     <artifactId>graph</artifactId>
-    <version>0.2</version>
+    <version>0.3</version>
 </dependency>
 ```
 
