@@ -430,18 +430,17 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
     }
 
     public <W> Optional<Path<T, L>> shortestPath(
-            T from, T to, Function<? super L, ? extends W> weight, Monoid<W> sum, Comparator<? super W> order) {
+            T from, T to, Function<? super L, ? extends W> weight, Weight<W> weights) {
         requireNode(from);
         requireNode(to);
         requireNonNull(weight);
-        requireNonNull(sum);
-        requireNonNull(order);
+        requireNonNull(weights);
         record Entry<N, V>(N node, V distance) {}
-        var zero = sum.identity();
+        var zero = weights.identity();
         var distance = new HashMap<T, W>();
         var via = new HashMap<T, Edge<T, L>>();
         var done = new HashSet<T>();
-        var queue = new PriorityQueue<Entry<T, W>>((a, b) -> order.compare(a.distance(), b.distance()));
+        var queue = new PriorityQueue<Entry<T, W>>((a, b) -> weights.compare(a.distance(), b.distance()));
         distance.put(from, zero);
         queue.add(new Entry<>(from, zero));
         while (!queue.isEmpty()) {
@@ -450,14 +449,14 @@ abstract sealed class AbstractGraph<T, L extends @Nullable Object> implements Gr
             if (current.node().equals(to)) break;
             for (var e : outgoing.get(current.node())) {
                 W w = requireNonNull(weight.apply(e.label()), () -> "no weight for " + e);
-                W d = requireNonNull(sum.combine(current.distance(), w), "combine returned null");
-                if (order.compare(d, current.distance()) < 0) {
+                W d = requireNonNull(weights.combine(current.distance(), w), "combine returned null");
+                if (weights.compare(d, current.distance()) < 0) {
                     throw new IllegalArgumentException("the weight " + w + " of " + e + " makes a path better: "
                                                        + current.distance() + " to " + d);
                 }
                 if (done.contains(e.to())) continue;
                 W known = distance.get(e.to());
-                if (known == null || order.compare(d, known) < 0) {
+                if (known == null || weights.compare(d, known) < 0) {
                     distance.put(e.to(), d);
                     via.put(e.to(), e);
                     queue.add(new Entry<>(e.to(), d));

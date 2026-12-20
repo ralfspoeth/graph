@@ -2,7 +2,6 @@ package io.github.ralfspoeth.graph;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.Comparator;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -32,7 +31,7 @@ import static java.util.Objects.requireNonNull;
  * e.g. in a {@code Graph<T, @Nullable Void>} without labels.
  * Two nodes may be connected by several edges as long as their labels differ.
  * Weights are not a separate property of an edge; weighted algorithms
- * read them from the labels, and add them up with a {@link Monoid}.
+ * read them from the labels, see {@link Weight}.
  * </p>
  *
  * <p>
@@ -408,47 +407,24 @@ public sealed interface Graph<T, L extends @Nullable Object> permits AbstractGra
     Optional<Path<T, L>> shortestPath(T from, T to);
 
     /**
-     * A path of minimal weight from {@code from} to {@code to} (Dijkstra's algorithm),
-     * for weights which are {@link Comparable}.
+     * A path of minimal weight from {@code from} to {@code to} (Dijkstra's algorithm).
      * {@snippet :
-     * roads.shortestPath("A", "C", Road::km, Monoid.bigDecimals());
+     * roads.shortestPath("A", "C", Road::km, Weights.bigDecimals());                        // the shortest
+     * roads.shortestPath("A", "C", Road::lanes, Weights.of(Integer.MAX_VALUE, Math::min).reversed());  // the widest
      * }
-     *
-     * @param from   the start node
-     * @param to     the end node
-     * @param weight the weight of an edge, computed from its label
-     * @param sum    how the weights of a path add up
-     * @param <W>    the type of the weights
-     * @return the path, or empty if {@code to} cannot be reached from {@code from}
-     * @throws IllegalArgumentException if an edge is encountered which lowers the weight of a path,
-     *                                  such as one of negative weight
-     * @see #shortestPath(Object, Object, Function, Monoid, Comparator)
-     */
-    default <W extends Comparable<? super W>> Optional<Path<T, L>> shortestPath(
-            T from, T to, Function<? super L, ? extends W> weight, Monoid<W> sum) {
-        return shortestPath(from, to, weight, sum, Comparator.naturalOrder());
-    }
-
-    /**
-     * A path of minimal weight from {@code from} to {@code to} (Dijkstra's algorithm),
-     * for weights in any order. The order decides which path is best: e.g. with
-     * {@code Monoid.of(Integer.MAX_VALUE, Math::min)} for the narrowest road on a path and
-     * {@link Comparator#reverseOrder()}, the widest path.
      * <p>
      * Adding an edge must never make a path better: {@code combine(w, e)} must not come
      * before {@code w} in the order. For sums this means no negative weights.
      * </p>
      *
-     * @param from   the start node
-     * @param to     the end node
-     * @param weight the weight of an edge, computed from its label
-     * @param sum    how the weights of a path add up
-     * @param order  which weight is better: the lesser
-     * @param <W>    the type of the weights
+     * @param from    the start node
+     * @param to      the end node
+     * @param weight  the weight of an edge, computed from its label
+     * @param weights how weights add up, and which is better
+     * @param <W>     the type of the weights
      * @return the path, or empty if {@code to} cannot be reached from {@code from}
      * @throws IllegalArgumentException if an edge is encountered which makes a path better,
      *                                  such as one of negative weight
      */
-    <W> Optional<Path<T, L>> shortestPath(
-            T from, T to, Function<? super L, ? extends W> weight, Monoid<W> sum, Comparator<? super W> order);
+    <W> Optional<Path<T, L>> shortestPath(T from, T to, Function<? super L, ? extends W> weight, Weight<W> weights);
 }

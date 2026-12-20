@@ -1,7 +1,5 @@
 package io.github.ralfspoeth.graph;
 
-import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.function.BinaryOperator;
 
 import static java.util.Objects.requireNonNull;
@@ -9,22 +7,14 @@ import static java.util.Objects.requireNonNull;
 /**
  * How values of type {@code W} combine: an associative {@link #combine(Object, Object)}
  * with a neutral {@link #identity()}, as for {@link java.util.stream.Stream#reduce(Object, BinaryOperator)}.
- * Weighted algorithms use it to add up the weights of a path, e.g.
- * {@link Path#weight(java.util.function.Function, Monoid)} and
- * {@link Graph#shortestPath(Object, Object, java.util.function.Function, Monoid)}.
+ * {@link Path#weight(java.util.function.Function, Monoid)} uses it to add up the weights
+ * of a path; a {@link Weight}, which adds an order, is one.
  * {@snippet :
- * path.weight(Road::km, Monoid.doubles());                         // the length of the path
+ * path.weight(Road::km, Weights.doubles());                        // the length of the path
  * path.weight(Road::km, Monoid.of(0d, Math::max));                 // its longest road
- * g.shortestPath(a, b, Road::time, Monoid.durations());            // the quickest path
- * g.shortestPath(a, b, Road::width, Monoid.of(Integer.MAX_VALUE, Math::min),
- *         Comparator.reverseOrder());                              // the widest path
+ * path.weight(r -> List.of(r.name()), Monoid.of(List.of(), (a, b) ->
+ *         Stream.concat(a.stream(), b.stream()).toList()));        // the names of its roads
  * }
- *
- * <p>
- * Weights are not stored in a graph; they are read from the edge labels by a
- * function handed to the algorithm. An order on them, where needed, is given
- * separately, as a {@link java.util.Comparator} or by the weights being {@link Comparable}.
- * </p>
  *
  * <p>
  * Implementations must satisfy, for all {@code a}, {@code b} and {@code c}:
@@ -70,40 +60,5 @@ public interface Monoid<W> {
                 return combine.apply(a, b);
             }
         };
-    }
-
-    /**
-     * @return {@code int} addition; overflow is not detected
-     */
-    static Monoid<Integer> integers() {
-        return of(0, Integer::sum);
-    }
-
-    /**
-     * @return {@code long} addition; overflow is not detected
-     */
-    static Monoid<Long> longs() {
-        return of(0L, Long::sum);
-    }
-
-    /**
-     * @return {@code double} addition
-     */
-    static Monoid<Double> doubles() {
-        return of(0d, Double::sum);
-    }
-
-    /**
-     * @return {@link BigDecimal} addition
-     */
-    static Monoid<BigDecimal> bigDecimals() {
-        return of(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    /**
-     * @return {@link Duration} addition
-     */
-    static Monoid<Duration> durations() {
-        return of(Duration.ZERO, Duration::plus);
     }
 }

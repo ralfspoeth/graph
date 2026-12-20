@@ -9,19 +9,21 @@ changes are listed here under *Changed* or *Removed*.
 
 ## [Unreleased]
 
+### Added
+
+- `Monoid<W>`, an associative `combine` with a neutral `identity()`, as for `Stream.reduce`.
+- `Weight.reversed()`, for weights where the greater is the better, e.g. the widest path with
+  `Weights.of(Integer.MAX_VALUE, Math::min).reversed()`.
+
 ### Changed
 
-- `Monoid<W>` replaces `Weights<W>`: `identity()` and `combine(a, b)` in place of `zero()` and
-  `add(a, b)`, with the same ready-made instances. The order is no longer part of it:
-  `Graph.shortestPath(from, to, weight, sum)` takes weights which are `Comparable`, and
-  `shortestPath(from, to, weight, sum, order)` takes any `Comparator`, e.g. `reverseOrder()`
-  for the widest path. `Path.weight(weight, sum)` needs no order at all.
+- The interface `Weights<W>` became `Weight<W>`, which extends the new `Monoid<W>` and
+  `Comparator<W>`: `identity()` and `combine(a, b)` in place of `zero()` and `add(a, b)`.
+  `Weights` is now the class which makes them: `Weights.integers()`, `doubles()` etc. as before,
+  and `Weights.of(identity, combine[, order])`. `Graph.shortestPath` takes a `Weight<W>`.
+- `Path.weight(weight, sum)` takes any `Monoid<W>`; it needs no order.
 - `shortestPath` with weights rejects any edge which makes a path better, not only edges whose
   weight is less than zero; for sums, that is the same.
-
-### Removed
-
-- `Weights<W>`; see `Monoid<W>` above.
 
 ## [0.2] - 2026-12-19
 
