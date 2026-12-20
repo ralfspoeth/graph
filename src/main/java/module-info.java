@@ -2,7 +2,7 @@ import org.jspecify.annotations.NullMarked;
 
 /**
  * Graphs: directed and undirected, mutable and immutable, with labeled edges,
- * the usual algorithms, lazy traversals, and path patterns.
+ * the usual algorithms, lazy traversals, path patterns, and DOT for pictures.
  *
  * <p>The whole module is null-marked: nothing is {@code null} unless declared
  * {@code @Nullable}. Edge labels may be {@code null} where the label type admits it.</p>
@@ -17,5 +17,6 @@ import org.jspecify.annotations.NullMarked;
 module io.github.ralfspoeth.graph {
     exports io.github.ralfspoeth.graph;
     exports io.github.ralfspoeth.graph.query;
+    exports io.github.ralfspoeth.graph.dot;
     requires static org.jspecify;
 }

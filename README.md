@@ -31,7 +31,7 @@ for the nullness annotations, which is not needed at run time.
 
 **Contents:** [Overview](#overview) · [Building graphs](#building-graphs) · [Weights](#weights) ·
 [Algorithms](#algorithms) · [Traversals](#traversals) · [Path patterns](#path-patterns) ·
-[Example: JSON](#example-json) · [Compared with Guava](#compared-with-guavas-commongraph) ·
+[Pictures](#pictures) · [Example: JSON](#example-json) · [Compared with Guava](#compared-with-guavas-commongraph) ·
 [Path patterns and Cypher](#path-patterns-and-cypher)
 
 ## Overview
@@ -53,6 +53,10 @@ In the package `io.github.ralfspoeth.graph.query`:
   graph, such as `-[manages]->+ (dev)`, and how the labels and node conditions in them are written; `Matcher<T, L>`, a pattern applied to
   a graph, for the nodes, edges and paths of the matches. The query package uses the graphs;
   the graphs know nothing of it.
+
+In the package `io.github.ralfspoeth.graph.dot`:
+
+* `Dot`: a graph as text in the DOT language of [Graphviz](https://graphviz.org), for a picture.
 
 A graph is directed or undirected, fixed when it is created. An undirected edge is stored once and
 can be traversed both ways. Nodes are compared by `equals`. Two nodes may be connected by several
@@ -300,6 +304,33 @@ PathPattern.<String, String>builder()
         .build();                                     // (<-[?]- | -[?]->)+ -[]->?
 ```
 
+## Pictures
+
+`Dot.of(graph)` writes a graph in the DOT language of [Graphviz](https://graphviz.org); any graph,
+also the matches of a pattern:
+
+```java
+Files.writeString(Path.of("org.dot"), Dot.of(org));
+Dot.of(PathPattern.compile("-[manages]->+").matcher(org).subgraph("ann"));  // just the matches
+```
+
+```
+digraph {
+  n0 [label="ann"];
+  n1 [label="bob"];
+  n2 [label="cid"];
+  n3 [label="dev"];
+  n0 -> n1 [label="manages"];
+  n1 -> n2 [label="manages"];
+  n2 -> n3 [label="mentors"];
+}
+```
+
+`dot -Tsvg org.dot -o org.svg` then draws it. Nodes and labels are written as their `toString()`, or
+by functions of one's own: `Dot.of(graph, node -> ..., label -> ...)`, where `null` leaves an edge
+unlabeled. Nodes are numbered, so different nodes with the same text stay apart. `Dot.write`
+writes to any `Appendable`, e.g. a file.
+
 ## Example: JSON
 
 With `unfold`, a JSON document becomes a tree with one node per position and edges labeled by
@@ -381,6 +412,7 @@ compute:
 | Topological order, layers, connected components | — | yes |
 | Paths, shortest paths | — | all simple paths; fewest edges; by weight of any type |
 | Queries | — | path patterns: `-[manages]->+` |
+| Export | — | DOT, for Graphviz |
 | `null` | not allowed for nodes, edges or values | not allowed for nodes; allowed for labels where their type admits it |
 | Java | 8 and later | 25 and later |
 | Dependencies | part of Guava | none at run time |

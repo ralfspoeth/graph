@@ -9,6 +9,11 @@ changes are listed here under *Changed* or *Removed*.
 
 ## [Unreleased]
 
+### Added
+
+- `Dot`, in the new package `io.github.ralfspoeth.graph.dot`: a graph as text in the DOT language of
+  Graphviz, for a picture, with nodes and labels as their `toString()` or written by functions.
+
 ## [0.3] - 2026-12-20
 
 Weights for more than sums: `identity()` and `combine()`, `reversed()` for the widest path, and
