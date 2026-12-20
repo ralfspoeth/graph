@@ -11,6 +11,10 @@ changes are listed here under *Changed* or *Removed*.
 
 ### Added
 
+- The package `io.github.ralfspoeth.graph.algorithms`, for algorithms beyond those every graph
+  has: `StrongComponents.of(graph)` and `condensation(graph)`, the strongly connected components
+  (Tarjan) and the graph of them, which has no cycles; and `SpanningForest.minimum(graph, order)`,
+  a minimum spanning forest of an undirected graph (Kruskal) in any order of the edge labels.
 - `Dot`, in the new package `io.github.ralfspoeth.graph.dot`: a graph as text in the DOT language of
   Graphviz, for a picture, with nodes and labels as their `toString()` or written by functions.
 

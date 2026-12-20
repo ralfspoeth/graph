@@ -18,5 +18,6 @@ module io.github.ralfspoeth.graph {
     exports io.github.ralfspoeth.graph;
     exports io.github.ralfspoeth.graph.query;
     exports io.github.ralfspoeth.graph.dot;
+    exports io.github.ralfspoeth.graph.algorithms;
     requires static org.jspecify;
 }

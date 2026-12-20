@@ -54,6 +54,10 @@ In the package `io.github.ralfspoeth.graph.query`:
   a graph, for the nodes, edges and paths of the matches. The query package uses the graphs;
   the graphs know nothing of it.
 
+In the package `io.github.ralfspoeth.graph.algorithms`:
+
+* `StrongComponents` and `SpanningForest`: algorithms beyond those every graph has.
+
 In the package `io.github.ralfspoeth.graph.dot`:
 
 * `Dot`: a graph as text in the DOT language of [Graphviz](https://graphviz.org), for a picture.
@@ -177,6 +181,30 @@ if there is exactly one), and the edges between two nodes whatever their label (
 for (var layer : graph.layers()) {
     layer.parallelStream().forEach(this::build);
 }
+```
+
+More algorithms are in the package `io.github.ralfspoeth.graph.algorithms`, as static methods
+over any graph:
+
+* `StrongComponents.of(graph)`: the strongly connected components, the largest sets of nodes in
+  which each reaches each other, in topological order. `StrongComponents.condensation(graph)` is
+  the graph of those components, which has no cycles, so `topologicalOrder()` and `layers()`
+  apply to any directed graph through it, e.g. dependencies with cycles:
+
+```java
+var deps = Graph.<String, @Nullable Void>directed()
+        .link("app", "web").link("web", "core").link("core", "web").link("core", "util");
+StrongComponents.of(deps);                             // [[app], [web, core], [util]]
+StrongComponents.condensation(deps).layers();          // build web and core together
+```
+
+* `SpanningForest.minimum(graph, order)`: the fewest edges of an undirected graph which keep its
+  components connected, least in an order of the labels; it compares edges but never adds them
+  up, so a `Comparator` is all it takes:
+
+```java
+SpanningForest.minimum(roads, Comparator.comparing(Road::km));                 // the shortest network
+SpanningForest.minimum(roads, Comparator.comparingInt(Road::lanes).reversed()); // the widest
 ```
 
 ## Traversals
@@ -410,6 +438,7 @@ compute:
 | Building from a successor function | — | `addAll`, `discover`, `unfold` |
 | Cycles, reachability, induced subgraphs, transpose, transitive closure | yes | yes |
 | Topological order, layers, connected components | — | yes |
+| Strongly connected components, minimum spanning trees | — | yes |
 | Paths, shortest paths | — | all simple paths; fewest edges; by weight of any type |
 | Queries | — | path patterns: `-[manages]->+` |
 | Export | — | DOT, for Graphviz |
