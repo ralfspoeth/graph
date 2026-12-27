@@ -9,6 +9,11 @@ changes are listed here under *Changed* or *Removed*.
 
 ## [Unreleased]
 
+## [0.4] - 2026-12-27
+
+An algorithms package, with strongly connected components and minimum spanning forests, and
+DOT output for pictures with Graphviz. Nothing changed incompatibly.
+
 ### Added
 
 - The package `io.github.ralfspoeth.graph.algorithms`, for algorithms beyond those every graph
@@ -95,7 +100,8 @@ The initial release.
   text or built with `PathPattern.builder()`; `LabelSyntax<L>` for how labels are written in
   them; and `Graph.find` as a shortcut.
 
-[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.3...HEAD
+[Unreleased]: https://github.com/ralfspoeth/graph/compare/graph-0.4...HEAD
+[0.4]: https://github.com/ralfspoeth/graph/compare/graph-0.3...graph-0.4
 [0.3]: https://github.com/ralfspoeth/graph/compare/graph-0.2...graph-0.3
 [0.2]: https://github.com/ralfspoeth/graph/compare/graph-0.1...graph-0.2
 [0.1]: https://github.com/ralfspoeth/graph/releases/tag/graph-0.1
