@@ -1,5 +1,7 @@
 package io.github.ralfspoeth.graph.query;
 
+import org.jspecify.annotations.Nullable;
+
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -72,7 +74,7 @@ public interface NodeSyntax<T> {
      * @param <T>  the type of the nodes
      * @return the syntax
      */
-    static <T> NodeSyntax<T> names(Function<? super T, ? extends @org.jspecify.annotations.Nullable String> name) {
+    static <T> NodeSyntax<T> names(Function<? super T, ? extends @Nullable String> name) {
         requireNonNull(name);
         return text -> {
             var n = LabelSyntax.unquote(text);
